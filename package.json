@@ -1,0 +1,62 @@
+{
+  "name": "alumnx-pulse",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Grounded AI Career Concierge & Observability Platform for Alumnx AI Labs",
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:push": "drizzle-kit push",
+    "db:seed": "tsx scripts/seed.ts",
+    "kb:ingest": "tsx scripts/ingest-kb.ts",
+    "eval:kb": "tsx scripts/eval-kb.ts",
+    "eval:jobs": "tsx scripts/eval-jobs.ts"
+  },
+  "dependencies": {
+    "@google/genai": "latest",
+    "@modelcontextprotocol/sdk": "latest",
+    "@tanstack/react-query": "^5.66.0",
+    "bcryptjs": "^3.0.2",
+    "clsx": "^2.1.1",
+    "date-fns": "^4.1.0",
+    "drizzle-orm": "^0.40.0",
+    "jose": "^6.0.8",
+    "lucide-react": "^0.475.0",
+    "mammoth": "^1.9.0",
+    "next": "^15.2.0",
+    "postgres": "^3.4.5",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-markdown": "^10.0.0",
+    "recharts": "^2.15.1",
+    "remark-gfm": "^4.0.1",
+    "tailwind-merge": "^3.0.1",
+    "unpdf": "^0.12.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.4",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "autoprefixer": "^10.4.20",
+    "drizzle-kit": "^0.30.5",
+    "eslint": "^9.21.0",
+    "eslint-config-next": "^15.2.0",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^3.4.17",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.7"
+  }
+}

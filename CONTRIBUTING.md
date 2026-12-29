@@ -14,10 +14,10 @@ Use concise, descriptive commits scoped to the feature:
 
 ## Pre-Commit / Pre-Push Gates
 Every push must pass:
-1. `pnpm typecheck` — zero TypeScript errors (`strict: true`)
-2. `pnpm lint` — clean ESLint output
-3. `pnpm test` — all unit & security tests green (incl. MCP allowlist test)
-4. `pnpm build` — clean production build
+1. `npm run typecheck` — zero TypeScript errors (`strict: true`)
+2. `npm run lint` — clean ESLint output
+3. `npm test` — all unit & security tests green (incl. MCP allowlist test)
+4. `npm run build` — clean production build
 5. Zero staged secrets (`.env*`, API keys, personal `ALUMNX_MCP_URL`, real resumes)
 
 ## Code Rules

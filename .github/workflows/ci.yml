@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Secret leak check (basic regex gate)
+        run: |
+          if grep -rnE "AIza[0-9A-Za-z_-]{30,}|api\.alumnx\.com/mcp/(?!REPLACE|xxxx|<)[A-Za-z0-9_-]+" src/ scripts/ docs/ README.md; then
+            echo "::error::Potential secret or personal MCP URL detected!"
+            exit 1
+          fi
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit & security tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_APP_NAME: Alumnx Pulse

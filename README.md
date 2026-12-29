@@ -76,7 +76,7 @@ flowchart LR
 
 ## Quick Start (Local Development)
 
-> **Prerequisites:** Node.js >= 20 LTS, `pnpm` >= 9 (or `npm`), PostgreSQL with `pgvector` (e.g., Supabase), a Gemini API key, and your personal Alumnx Jobs MCP URL.
+> **Prerequisites:** Node.js >= 20 LTS, `npm` >= 10, PostgreSQL with `pgvector` (e.g., Supabase), a Gemini API key, and your personal Alumnx Jobs MCP URL.
 
 ```bash
 # 1. Clone the repository
@@ -84,21 +84,21 @@ git clone https://github.com/shivam-js/Alumnx-Pulse-AI.git
 cd Alumnx-Pulse-AI
 
 # 2. Install dependencies
-pnpm install
+npm install
 
 # 3. Configure environment variables (NEVER commit .env.local)
 cp .env.example .env.local
-# Fill in GEMINI_API_KEY, ALUMNX_MCP_URL, DATABASE_URL, APP_SECRET, etc.
+# Fill in GEMINI_API_KEY, ALUMNX_MCP_URL, DATABASE_URL, SESSION_SECRET, etc.
 
 # 4. Run database migrations & seed pricing catalog
-pnpm db:migrate
-pnpm db:seed
+npm run db:migrate
+npm run db:seed
 
 # 5. Ingest the official Alumnx AI Labs Knowledge Base
-pnpm kb:ingest -- --file ./data/knowledge-base/alumnx-kb.md
+npm run kb:ingest -- --file ./data/knowledge-base/alumnx-kb.md
 
 # 6. Start the development server
-pnpm dev
+npm run dev
 ```
 
 Open `http://localhost:3000` (Chat) and `http://localhost:3000/dashboard` (Analytics).
@@ -118,12 +118,12 @@ See [`.env.example`](./.env.example) for the complete, commented list. Minimum r
 ## Verification & Testing
 
 ```bash
-pnpm typecheck      # Strict TypeScript check
-pnpm lint           # ESLint / formatting
-pnpm test           # Unit & integration tests (incl. MCP post_job block test)
-pnpm eval:kb        # Golden Knowledge Base grounding & abstention eval
-pnpm eval:jobs      # Resume-to-job re-ranking benchmark
-pnpm build          # Production build verification
+npm run typecheck   # Strict TypeScript check
+npm run lint        # ESLint / formatting
+npm test            # Unit & integration tests (incl. MCP post_job block test)
+npm run eval:kb     # Golden Knowledge Base grounding & abstention eval
+npm run eval:jobs   # Resume-to-job re-ranking benchmark
+npm run build       # Production build verification
 ```
 
 ---

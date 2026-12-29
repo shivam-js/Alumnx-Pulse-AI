@@ -71,11 +71,11 @@
 
 ### Day 5 — Sat, 2 Jan 2027: Evals, Hardening & Polish
 - [ ] *(Safety check)* Confirm **Architecture Form** is already submitted & received!
-- [ ] Create `data/evals/kb-golden.json` (25–30 test cases from official KB) and run `pnpm eval:kb`; tune chunk size / RRF / abstention threshold until accuracy `>= 95%` & abstention `= 100%`.
-- [ ] Run `pnpm eval:jobs` with 3 synthetic personas + 1 prompt-injection resume; capture Raw MCP vs Hybrid Re-Ranker comparison stats.
+- [ ] Create `data/evals/kb-golden.json` (25–30 test cases from official KB) and run `npm run eval:kb`; tune chunk size / RRF / abstention threshold until accuracy `>= 95%` & abstention `= 100%`.
+- [ ] Run `npm run eval:jobs` with 3 synthetic personas + 1 prompt-injection resume; capture Raw MCP vs Hybrid Re-Ranker comparison stats.
 - [ ] Seed a clean set of realistic **evaluation conversation runs** (or clearly labeled demo data) so the dashboard looks rich and honest.
 - [ ] Audit mobile layout, loading skeletons, empty states, error cards (simulate MCP timeout!), accessibility, and remove any dead buttons.
-- [ ] Run `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`, and `SECURITY.md` leak check.
+- [ ] Run `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, and `SECURITY.md` leak check.
 
 ### Day 6 — Sun, 3 Jan 2027: Video, README & Submission
 - [ ] Record 2m 45s demo video following [DEMO-VIDEO-SCRIPT.md](./DEMO-VIDEO-SCRIPT.md).
