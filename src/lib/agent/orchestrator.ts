@@ -188,8 +188,8 @@ export async function runChatTurn(
         "You are Alumnx Pulse, a concise career advisor. Answer the user's follow-up strictly using their parsed resume profile and previously matched job cards below. Do not fabricate job URLs or salaries.",
       contents: `Resume Profile:\n${profileJson}\n\nMatched Jobs:\n${jobsJson}\n\nConversation:\n${historyText}\n\nQuestion: ${userMessage}`,
       temperature: 0.3,
-      maxOutputTokens: 700,
-      thinkingLevel: "low",
+      maxOutputTokens: 1500,
+      thinkingLevel: "minimal",
       onTelemetry: (t) => telemetry.push(t),
     });
     content = gen.text;
@@ -219,8 +219,8 @@ export async function runChatTurn(
         systemInstruction: KB_SYSTEM_PROMPT,
         contents: `<KB_CONTEXT>\n${context}\n</KB_CONTEXT>\n\nConversation history:\n${historyText || "(start)"}\n\nUser question: ${userMessage}`,
         temperature: 0.2,
-        maxOutputTokens: 800,
-        thinkingLevel: "low",
+        maxOutputTokens: 2048,
+        thinkingLevel: "minimal",
         onTelemetry: (t) => telemetry.push(t),
       });
       content = gen.text.trim();

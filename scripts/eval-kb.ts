@@ -39,8 +39,8 @@ async function runEval() {
         stage: "kb_generation",
         systemInstruction: KB_SYSTEM_PROMPT,
         contents: `<KB_CONTEXT>\n${context}\n</KB_CONTEXT>\n\nUser Question: ${item.question}`,
-        thinkingLevel: "low",
-        maxOutputTokens: 450,
+        thinkingLevel: "minimal",
+        maxOutputTokens: 1500,
       });
       answer = gen.text;
       abstained = ABSTENTION_REGEX.test(answer);

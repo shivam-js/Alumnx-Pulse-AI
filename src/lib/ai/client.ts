@@ -44,76 +44,139 @@ export interface GenerateTextOptions {
   onTelemetry?: (record: TelemetryRecord) => void;
 }
 
+function isTransientError(err: unknown): boolean {
+  const status = (err as { status?: number } | undefined)?.status;
+  if (status === 429 || status === 500 || status === 502 || status === 503 || status === 504) {
+    return true;
+  }
+  const msg = err instanceof Error ? err.message : "";
+  return /503|429|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded/i.test(msg);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function buildFallbackChain(primary: string, lite: string): string[] {
+  const ordered = [primary, "gemini-4-hydrogen", lite];
+  return Array.from(new Set(ordered.filter(Boolean)));
+}
+
 /**
  * Single gateway for ALL Gemini text/JSON generation calls.
- * Automatically captures input, cached, output, and thinking tokens + effective-dated USD cost.
+ * - Automatic retry + exponential backoff + graceful model fallback on 503/429 spikes
+ * - Records the EXACT model that actually served the request for 100% accurate USD cost math
  */
 export async function generateWithTelemetry(opts: GenerateTextOptions): Promise<{
   text: string;
   telemetry: TelemetryRecord;
 }> {
   const env = getServerEnv();
-  const model = opts.model ?? env.GEMINI_PRIMARY_MODEL;
+  const requestedModel = opts.model ?? env.GEMINI_PRIMARY_MODEL;
+  const candidates = opts.model
+    ? [opts.model, env.GEMINI_LITE_MODEL].filter((v, i, a) => a.indexOf(v) === i)
+    : buildFallbackChain(requestedModel, env.GEMINI_LITE_MODEL);
+
   const client = getGenAIClient();
-  const startedAt = Date.now();
+  let lastError: unknown;
 
-  try {
-    const config: Record<string, unknown> = {
-      systemInstruction: opts.systemInstruction,
-      temperature: opts.temperature ?? 0.2,
-      maxOutputTokens: opts.maxOutputTokens ?? 1024,
-      responseMimeType: opts.responseMimeType,
-    };
+  for (const model of candidates) {
+    const maxAttempts = model === requestedModel ? 2 : 1;
 
-    if (opts.thinkingLevel) {
-      config.thinkingConfig = { thinkingLevel: opts.thinkingLevel };
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const startedAt = Date.now();
+      try {
+        const config: Record<string, unknown> = {
+          systemInstruction: opts.systemInstruction,
+          temperature: opts.temperature ?? 0.2,
+          maxOutputTokens: opts.maxOutputTokens ?? 1024,
+          responseMimeType: opts.responseMimeType,
+        };
+
+        if (opts.thinkingLevel) {
+          // gemini-3.5-flash-lite supports minimal/low/medium/high; gemini-4-hydrogen uses low/medium/high/xhigh
+          const safeLevel =
+            model === "gemini-4-hydrogen" && opts.thinkingLevel === "minimal"
+              ? "low"
+              : opts.thinkingLevel;
+          config.thinkingConfig = { thinkingLevel: safeLevel };
+        }
+
+        let timeoutHandle: NodeJS.Timeout | undefined;
+        const response = await Promise.race([
+          client.models.generateContent({
+            model,
+            contents: opts.contents,
+            config,
+          }),
+          new Promise<never>((_, reject) => {
+            timeoutHandle = setTimeout(
+              () => reject(Object.assign(new Error(`Gemini timeout on ${model}`), { status: 504 })),
+              15000,
+            );
+          }),
+        ]).finally(() => {
+          if (timeoutHandle) clearTimeout(timeoutHandle);
+        });
+
+        const latencyMs = Date.now() - startedAt;
+        const usage = response.usageMetadata;
+
+        const cost = calculateUsageCost(model, {
+          inputTokens: usage?.promptTokenCount ?? 0,
+          cachedTokens: usage?.cachedContentTokenCount ?? 0,
+          outputTokens: usage?.candidatesTokenCount ?? 0,
+          thinkingTokens:
+            (usage as { thoughtsTokenCount?: number } | undefined)?.thoughtsTokenCount ?? 0,
+          outputIncludesThinking: false,
+        });
+
+        const telemetry: TelemetryRecord = {
+          stage: opts.stage,
+          latencyMs,
+          status: "ok",
+          cost,
+        };
+
+        opts.onTelemetry?.(telemetry);
+        return { text: response.text ?? "", telemetry };
+      } catch (err) {
+        lastError = err;
+        const latencyMs = Date.now() - startedAt;
+        const transient = isTransientError(err);
+
+        logger.warn("Gemini generation attempt failed", {
+          stage: opts.stage,
+          model,
+          attempt,
+          transient,
+          latencyMs,
+          error: err instanceof Error ? err.message.slice(0, 200) : "unknown_error",
+        });
+
+        if (!transient) {
+          const cost = calculateUsageCost(model, { inputTokens: 0, outputTokens: 0 });
+          opts.onTelemetry?.({ stage: opts.stage, latencyMs, status: "error", cost });
+          throw err;
+        }
+
+        if (attempt < maxAttempts) {
+          await sleep(600 * attempt);
+        }
+      }
     }
-
-    const response = await client.models.generateContent({
-      model,
-      contents: opts.contents,
-      config,
-    });
-
-    const latencyMs = Date.now() - startedAt;
-    const usage = response.usageMetadata;
-
-    const cost = calculateUsageCost(model, {
-      inputTokens: usage?.promptTokenCount ?? 0,
-      cachedTokens: usage?.cachedContentTokenCount ?? 0,
-      outputTokens: usage?.candidatesTokenCount ?? 0,
-      thinkingTokens:
-        (usage as { thoughtsTokenCount?: number } | undefined)?.thoughtsTokenCount ?? 0,
-      outputIncludesThinking: false,
-    });
-
-    const telemetry: TelemetryRecord = {
-      stage: opts.stage,
-      latencyMs,
-      status: "ok",
-      cost,
-    };
-
-    opts.onTelemetry?.(telemetry);
-    return { text: response.text ?? "", telemetry };
-  } catch (err) {
-    const latencyMs = Date.now() - startedAt;
-    const cost = calculateUsageCost(model, { inputTokens: 0, outputTokens: 0 });
-    const telemetry: TelemetryRecord = {
-      stage: opts.stage,
-      latencyMs,
-      status: "error",
-      cost,
-    };
-    opts.onTelemetry?.(telemetry);
-    logger.error("Gemini generation call failed", {
-      stage: opts.stage,
-      model,
-      latencyMs,
-      error: err instanceof Error ? err.message : "unknown_error",
-    });
-    throw err;
   }
+
+  const fallbackCost = calculateUsageCost(requestedModel, { inputTokens: 0, outputTokens: 0 });
+  opts.onTelemetry?.({
+    stage: opts.stage,
+    latencyMs: 0,
+    status: "error",
+    cost: fallbackCost,
+  });
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("All Gemini model fallbacks failed.");
 }
 
 /**

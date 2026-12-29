@@ -6,6 +6,7 @@ export interface NormalizedJob {
   company: string;
   location: string;
   workMode?: string;
+  experience?: string;
   jobUrl: string;
   description: string;
   skills: string[];
@@ -64,8 +65,77 @@ function pickStringArray(record: Record<string, unknown>, keys: string[]): strin
 }
 
 /**
- * Safely normalizes heterogeneous MCP job tool payloads and drops any entry
- * that lacks a valid HTTPS portal URL.
+ * Parses the real Alumnx Jobs MCP Markdown output format, e.g.:
+ *   1. **AI Automation Engineer** at DataBeat
+ *      Experience: 0-3 yrs | Location: Hyderabad, India | India | Skills: Python, SQL, LangChain
+ *      Apply: https://alumnx.com/jobs/7896e8d9
+ * or:
+ *   1. **Senior AI Engineer (Microsoft Security)**
+ *      Mode: hybrid | Location: India | Experience: 6+ yrs
+ *      Apply: https://alumnx.com/jobs/46653489
+ */
+export function parseMarkdownMcpJobs(
+  markdown: string,
+  sourceTool: AllowedMcpTool,
+): NormalizedJob[] {
+  const jobs: NormalizedJob[] = [];
+  // Split at each numbered item start (e.g. "1. **", "2. **")
+  const sections = markdown.split(/\n(?=\d+\.\s+\*\*)/);
+
+  for (const block of sections) {
+    const headerMatch = /^\d+\.\s+\*\*(.+?)\*\*(?:\s+at\s+([^\n]+))?/.exec(block.trim());
+    if (!headerMatch || !headerMatch[1]) continue;
+
+    const urlMatch = /(?:Apply|Link|URL):\s*(https:\/\/[^\s)]+)/i.exec(block);
+    const jobUrl = urlMatch?.[1]?.trim() ?? "";
+    if (!isValidHttpsUrl(jobUrl)) continue;
+
+    const title = headerMatch[1].trim();
+    const company = headerMatch[2]?.trim() || "Alumnx Partner";
+
+    const modeMatch = /Mode:\s*([^|\n]+)/i.exec(block);
+    const locMatch = /Location:\s*([^|\n]+)/i.exec(block);
+    const expMatch = /Experience:\s*([^|\n]+)/i.exec(block);
+    const skillsMatch = /Skills:\s*([^\n]+)/i.exec(block);
+
+    const workMode = modeMatch?.[1]?.trim() || undefined;
+    const location = locMatch?.[1]?.trim() || "India";
+    const experience = expMatch?.[1]?.trim() || undefined;
+    const skills = skillsMatch?.[1]
+      ? skillsMatch[1]
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+
+    const descParts: string[] = [];
+    if (experience) descParts.push(`Experience: ${experience}`);
+    if (workMode) descParts.push(`Mode: ${workMode}`);
+    if (skills.length > 0) descParts.push(`Skills: ${skills.join(", ")}`);
+
+    const idMatch = /\/jobs\/([A-Za-z0-9_-]+)/.exec(jobUrl);
+    const id = idMatch?.[1] ?? `${company.toLowerCase()}::${title.toLowerCase()}::${jobUrl}`;
+
+    jobs.push({
+      id,
+      title,
+      company,
+      location,
+      workMode,
+      experience,
+      jobUrl,
+      description: descParts.join(" | "),
+      skills,
+      sourceTool,
+    });
+  }
+
+  return jobs;
+}
+
+/**
+ * Safely normalizes heterogeneous MCP job tool payloads (both JSON AND Alumnx Markdown)
+ * and drops any entry lacking a valid HTTPS portal URL.
  */
 export function normalizeMcpJobs(
   rawPayload: unknown,
@@ -78,7 +148,8 @@ export function normalizeMcpJobs(
     try {
       parsed = JSON.parse(innerText);
     } catch {
-      return [];
+      // Live Alumnx Jobs MCP server returns formatted Markdown numbered lists!
+      return parseMarkdownMcpJobs(innerText, sourceTool);
     }
   }
 
@@ -112,6 +183,7 @@ export function normalizeMcpJobs(
     );
     const location = pickString(rec, ["location", "city", "region"], "Not specified");
     const workMode = pickString(rec, ["work_mode", "workMode", "mode", "remote_type"]) || undefined;
+    const experience = pickString(rec, ["experience", "exp"]) || undefined;
     const description = pickString(rec, ["description", "summary", "snippet", "details"]);
     const skills = pickStringArray(rec, ["skills", "tags", "required_skills", "technologies"]);
     const postedAt = pickString(rec, ["posted_at", "postedAt", "created_at"]) || undefined;
@@ -125,6 +197,7 @@ export function normalizeMcpJobs(
       company,
       location,
       workMode,
+      experience,
       jobUrl,
       description,
       skills,

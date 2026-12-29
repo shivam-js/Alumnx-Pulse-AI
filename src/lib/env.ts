@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const serverEnvSchema = z.object({
   GEMINI_API_KEY: z.string().min(10, "GEMINI_API_KEY is required"),
-  GEMINI_PRIMARY_MODEL: z.string().default("gemini-3.8-flash"),
+  GEMINI_PRIMARY_MODEL: z.string().default("gemini-3.5-flash-lite"),
   GEMINI_LITE_MODEL: z.string().default("gemini-3.5-flash-lite"),
   GEMINI_EMBEDDING_MODEL: z.string().default("gemini-embedding-001"),
   GEMINI_THINKING_LEVEL: z.enum(["minimal", "low", "medium", "high"]).default("low"),

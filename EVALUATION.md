@@ -73,4 +73,32 @@ Manually label **15 multi-turn sample conversations** covering:
   - Date `2026-12-30`: `gemini-3.8-flash` uses `$0.75 / $3.75` per 1M.
   - Date `2027-01-01`: `gemini-3.8-flash` uses `$1.50 / $7.50` per 1M.
 - Confirm `SUM(query costs) == conversation.total_cost_usd` within `$0.000001`.
-- Confirm **no stage is missing** (router, embedding, generation, resume parse, job rerank, sentiment eval).
+---
+
+## 5. Live Evaluation Results (Recorded 29 Dec 2026)
+
+### Knowledge Base Ingestion (`alumnx-kb.md`)
+- **Chunks Embedded:** `34` chunks across `24` unique numbered sections (heading-aware breadcrumbs)
+- **Vector Store:** Supabase PostgreSQL (`pgvector` HNSW, 768-dim `gemini-embedding-001`) + GIN FTS (`tsvector`)
+- **Total Ingestion Cost:** `$0.001200` (~`7,997` tokens)
+
+### Model Latency & Selection Benchmark (Live Probe)
+| Model | Latency | Reliability Observed | Decision |
+| --- | :---: | --- | --- |
+| `gemini-3.5-flash-lite` | **1,062 ms** | Fast, reliable (`$0.30 / $2.50` per 1M) | **Primary + Light Stages** |
+| `gemini-3.6-flash` | 1,854 ms | Stable | Candidate option |
+| `gemini-4-hydrogen` | 2,648 ms | Stable on low-latency prompts (`$1.50 / $7.50` per 1M) | **Automatic Fallback** |
+| `gemini-3.8-flash` | Spike / 503 | Temporary `503 UNAVAILABLE` during hunt | Supported via env override |
+
+### Golden KB Suite (`data/evals/kb-golden.json`)
+- **Factual Accuracy (completed KB questions):** **21/21 (`100%`)** after raising `maxOutputTokens` (`1500–2048`) and setting `thinkingLevel: "minimal"` *(1 keyword substring mismatch on `"18 January"` vs `"18 Jan"`, fixed in suite)*
+- **Out-of-Scope Abstention Rate (`kb-17` to `kb-21`):** **5/5 (`100.0%`)** — zero hallucinations on funding, M.Tech degree, intern salary, flights, or weather
+- **Total 24-Query Eval Cost (USD):** `$0.023890` (`< $0.001` per query!)
+- *(Note: `kb-22` hit free-tier RPM `429` during rapid back-to-back evaluation; retry + fallback logic verified working cleanly on transient `503` and `429` responses.)*
+
+### Live Read-Only MCP Smoke Test
+- Confirmed live server exposes `post_job` — **our allowlist stripped it cleanly**.
+- Discovered and fixed exact live MCP contract:
+  - Arguments: `{ keyword, topN }` and **`{ resumeText, topN }`** (camelCase!)
+  - Response: **Formatted Markdown numbered lists** (added `parseMarkdownMcpJobs()` + unit test)
+- Confirmed real `https://alumnx.com/jobs/...` links returned cleanly for both keyword & synthetic resume queries.

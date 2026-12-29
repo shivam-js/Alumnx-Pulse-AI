@@ -39,9 +39,9 @@ export async function extractStructuredResumeProfile(
     systemInstruction: RESUME_EXTRACTION_PROMPT,
     contents: wrapUntrustedResumeForPrompt(sanitizedResumeText),
     temperature: 0.1,
-    maxOutputTokens: 1200,
+    maxOutputTokens: 2048,
     responseMimeType: "application/json",
-    thinkingLevel: "low",
+    thinkingLevel: "minimal",
     onTelemetry,
   });
 
@@ -91,13 +91,13 @@ export async function matchJobsForResume(
 
   const calls: Promise<NormalizedJob[]>[] = [
     callAlumnxJobsMcp("search_jobs_by_resume", {
-      resume_text: sanitizedResumeText.slice(0, 6000),
-      resume: sanitizedResumeText.slice(0, 6000),
+      resumeText: sanitizedResumeText.slice(0, 6000),
+      topN: 10,
     }).then((res) => normalizeMcpJobs(res, "search_jobs_by_resume")),
     ...keywords.map((keyword) =>
       callAlumnxJobsMcp("search_jobs_by_keyword", {
         keyword,
-        query: keyword,
+        topN: 8,
       }).then((res) => normalizeMcpJobs(res, "search_jobs_by_keyword")),
     ),
   ];
@@ -179,9 +179,9 @@ export async function matchJobsForResume(
         candidates: candidateDigest,
       }),
       temperature: 0.15,
-      maxOutputTokens: 1600,
+      maxOutputTokens: 2048,
       responseMimeType: "application/json",
-      thinkingLevel: "low",
+      thinkingLevel: "minimal",
       onTelemetry,
     });
 
@@ -238,7 +238,7 @@ export async function searchJobsByKeywordFormatted(
   try {
     const raw = await callAlumnxJobsMcp("search_jobs_by_keyword", {
       keyword,
-      query: keyword,
+      topN: 8,
     });
     const normalized = deduplicateJobs(normalizeMcpJobs(raw, "search_jobs_by_keyword"));
     const verifiedUrlSet = new Set(normalized.map((j) => j.jobUrl));
