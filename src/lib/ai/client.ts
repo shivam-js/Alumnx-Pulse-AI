@@ -81,7 +81,7 @@ export async function generateWithTelemetry(opts: GenerateTextOptions): Promise<
   let lastError: unknown;
 
   for (const model of candidates) {
-    const maxAttempts = model === requestedModel ? 2 : 1;
+    const maxAttempts = 1;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       const startedAt = Date.now();
@@ -112,7 +112,7 @@ export async function generateWithTelemetry(opts: GenerateTextOptions): Promise<
           new Promise<never>((_, reject) => {
             timeoutHandle = setTimeout(
               () => reject(Object.assign(new Error(`Gemini timeout on ${model}`), { status: 504 })),
-              15000,
+              11000,
             );
           }),
         ]).finally(() => {

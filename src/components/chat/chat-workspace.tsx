@@ -10,6 +10,7 @@ import {
   Check,
   Coins,
   Home,
+  Loader2,
   LogOut,
   Menu,
   MessageSquarePlus,
@@ -204,6 +205,7 @@ export function ChatWorkspace({
 
   function handleSelectConversation(id: string) {
     setMobileSidebarOpen(false);
+    setShowScrollBottom(false);
     if (id === activeId) return;
     setErrorBanner("");
     setExpandedTokenId(null);
@@ -230,6 +232,7 @@ export function ChatWorkspace({
   async function handleNewChat() {
     setErrorBanner("");
     setMobileSidebarOpen(false);
+    setShowScrollBottom(false);
     const res = await fetch("/api/conversations", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -375,8 +378,29 @@ export function ChatWorkspace({
   async function handleResumeFile(file: File) {
     setErrorBanner("");
     setUploading(true);
-    setStatusText("Analyzing your resume...");
+    setStatusText("Analyzing resume & matching roles...");
     smoothScrollNextRef.current = true;
+    const tempDocId = `temp-doc-${Date.now()}`;
+
+    // Show optimistic PDF/DOC bubble IMMEDIATELY so even on an empty New Chat
+    // the user gets instant visual confirmation & live upload animation!
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: tempDocId,
+        role: "user",
+        content: `Uploading resume: ${file.name}`,
+        createdAt: new Date().toISOString(),
+        attachmentMeta: {
+          resumeId: tempDocId,
+          filename: file.name,
+          mimeType: file.type || "application/pdf",
+          sizeBytes: file.size,
+          status: "uploading",
+        },
+      },
+    ]);
+
     try {
       const convoId = await ensureConversation();
       const form = new FormData();
@@ -387,6 +411,7 @@ export function ChatWorkspace({
       const data = await res.json();
       if (!res.ok) {
         setErrorBanner(data.error ?? "Resume upload failed.");
+        setMessages((prev) => prev.filter((m) => m.id !== tempDocId));
         return;
       }
       await loadConversationDetail(convoId, { silent: true });
@@ -396,6 +421,7 @@ export function ChatWorkspace({
       }, 3000);
     } catch {
       setErrorBanner("Resume upload failed due to a network error.");
+      setMessages((prev) => prev.filter((m) => m.id !== tempDocId));
     } finally {
       setUploading(false);
       setStatusText("");
@@ -665,7 +691,7 @@ export function ChatWorkspace({
   );
 
   return (
-    <div className="flex h-[100dvh] w-full max-w-[100vw] overflow-hidden bg-slate-100 dark:bg-whatsapp-nightBg">
+    <div className="fixed inset-0 flex h-[100dvh] w-full overflow-hidden bg-slate-100 dark:bg-whatsapp-nightBg">
       {/* Desktop Sidebar */}
       <aside className="hidden w-80 shrink-0 border-r border-slate-200 dark:border-whatsapp-nightBorder md:block">
         {sidebarContent}
@@ -689,7 +715,7 @@ export function ChatWorkspace({
       {/* Main WhatsApp Chat Column */}
       <div
         className={cn(
-          "wa-wallpaper relative flex min-w-0 flex-1 flex-col overflow-hidden transition-colors duration-200",
+          "wa-wallpaper relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden transition-colors duration-200",
           dragOver && "ring-4 ring-inset ring-emerald-400",
         )}
         onDragOver={(e) => {
@@ -784,7 +810,7 @@ export function ChatWorkspace({
               <div className="h-28 w-80 max-w-[80%] animate-pulse rounded-2xl rounded-tl-sm bg-white/80 dark:bg-whatsapp-nightPanel/80" />
               <div className="ml-auto h-10 w-44 animate-pulse rounded-2xl rounded-tr-sm bg-emerald-200/70 dark:bg-emerald-900/40" />
             </div>
-          ) : messages.length === 0 ? (
+          ) : messages.length === 0 && !uploading && !sending ? (
             <div className="mx-auto mt-10 max-w-xl animate-fade-slide-up text-center sm:mt-16">
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-whatsapp-header text-2xl font-bold text-white shadow-md">
                 A
@@ -852,8 +878,8 @@ export function ChatWorkspace({
           )}
         </main>
 
-        {/* Scroll to bottom button */}
-        {showScrollBottom && (
+        {/* Scroll to bottom button (only when scrolled up in a populated thread) */}
+        {showScrollBottom && messages.length > 0 && (
           <button
             type="button"
             onClick={() => scrollToBottom("smooth")}
@@ -873,9 +899,9 @@ export function ChatWorkspace({
           </div>
         )}
 
-        {/* Composer (clean, WhatsApp-style, safe-area aware) */}
-        <footer className="shrink-0 bg-[#F0F2F5] px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 transition-colors duration-200 dark:bg-whatsapp-nightPanel sm:px-6 sm:py-3">
-          <div className="mx-auto flex max-w-3xl items-center gap-2">
+        {/* Composer (pinned cleanly at bottom on iOS/Android & desktop) */}
+        <footer className="w-full shrink-0 border-t border-slate-200/60 bg-[#F0F2F5] px-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2 transition-colors duration-200 dark:border-whatsapp-nightBorder dark:bg-whatsapp-nightPanel sm:px-6 sm:py-3">
+          <div className="mx-auto flex w-full min-w-0 max-w-3xl items-center gap-2">
             <input
               ref={fileInputRef}
               type="file"
@@ -892,9 +918,13 @@ export function ChatWorkspace({
               onClick={() => fileInputRef.current?.click()}
               title="Upload resume (PDF or Word)"
               aria-label="Upload resume"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-slate-600 shadow-sm transition hover:bg-emerald-50 hover:text-whatsapp-header active:scale-95 disabled:opacity-50 dark:bg-whatsapp-nightSidebar dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-emerald-300"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-slate-600 shadow-sm transition hover:bg-emerald-50 hover:text-whatsapp-header active:scale-95 disabled:opacity-70 dark:bg-whatsapp-nightSidebar dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-emerald-300 sm:h-11 sm:w-11"
             >
-              <Paperclip className="h-5 w-5" />
+              {uploading ? (
+                <Loader2 className="h-5 w-5 animate-spin text-emerald-500" />
+              ) : (
+                <Paperclip className="h-5 w-5" />
+              )}
             </button>
 
             <textarea
@@ -919,7 +949,7 @@ export function ChatWorkspace({
               onClick={() => void handleSendMessage()}
               title="Send message"
               aria-label="Send message"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-whatsapp-header text-white shadow-sm transition hover:bg-whatsapp-darkHeader active:scale-95 disabled:opacity-40"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-whatsapp-header text-white shadow-sm transition hover:bg-whatsapp-darkHeader active:scale-95 disabled:opacity-40 sm:h-11 sm:w-11"
             >
               <Send className="h-4 w-4" />
             </button>

@@ -174,7 +174,7 @@ export async function extractStructuredResumeProfile(
       systemInstruction: RESUME_EXTRACTION_PROMPT,
       contents: wrapUntrustedResumeForPrompt(sanitizedResumeText),
       temperature: 0.1,
-      maxOutputTokens: 2048,
+      maxOutputTokens: 1400,
       responseMimeType: "application/json",
       thinkingLevel: "minimal",
       onTelemetry,
@@ -211,17 +211,17 @@ export async function matchJobsForResume(
   sanitizedResumeText: string,
   onTelemetry?: (t: TelemetryRecord) => void,
 ): Promise<MatchJobsResult> {
-  const keywords = profile.searchKeywords.slice(0, 3);
+  const keywords = profile.searchKeywords.slice(0, 2);
 
   const calls: Promise<NormalizedJob[]>[] = [
     callAlumnxJobsMcp("search_jobs_by_resume", {
-      resumeText: sanitizedResumeText.slice(0, 6000),
-      topN: 10,
+      resumeText: sanitizedResumeText.slice(0, 4500),
+      topN: 8,
     }).then((res) => normalizeMcpJobs(res, "search_jobs_by_resume")),
     ...keywords.map((keyword) =>
       callAlumnxJobsMcp("search_jobs_by_keyword", {
         keyword,
-        topN: 8,
+        topN: 6,
       }).then((res) => normalizeMcpJobs(res, "search_jobs_by_keyword")),
     ),
   ];
@@ -255,7 +255,7 @@ export async function matchJobsForResume(
   const scored = deduped
     .map((job) => scoreJobDeterministically(profile, job))
     .sort((a, b) => b.deterministicScore - a.deterministicScore)
-    .slice(0, 10);
+    .slice(0, 8);
 
   if (scored.length === 0) {
     return {
@@ -303,7 +303,7 @@ export async function matchJobsForResume(
         candidates: candidateDigest,
       }),
       temperature: 0.15,
-      maxOutputTokens: 2048,
+      maxOutputTokens: 1400,
       responseMimeType: "application/json",
       thinkingLevel: "minimal",
       onTelemetry,

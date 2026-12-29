@@ -12,6 +12,7 @@ import {
   Copy,
   FileText,
   Frown,
+  Loader2,
   Meh,
   Smile,
   Sparkles,
@@ -167,8 +168,17 @@ export const MessageItem = memo(function MessageItem({
                 <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                   {msg.attachmentMeta.filename}
                 </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {formatBytes(msg.attachmentMeta.sizeBytes)} · Parsed securely
+                <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  {msg.attachmentMeta.status === "uploading" ? (
+                    <>
+                      <Loader2 className="h-3 w-3 animate-spin text-emerald-500" />
+                      {formatBytes(msg.attachmentMeta.sizeBytes)} · Uploading...
+                    </>
+                  ) : (
+                    <>
+                      {formatBytes(msg.attachmentMeta.sizeBytes)} · Parsed securely
+                    </>
+                  )}
                 </p>
               </div>
             </div>

@@ -1,4 +1,12 @@
-import type { AttachmentMeta, Citation, JobCardPayload } from "@/db/schema";
+import type { Citation, JobCardPayload } from "@/db/schema";
+
+export interface AttachmentMeta {
+  resumeId: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  status: "uploading" | "parsed" | "rejected" | "deleted";
+}
 
 export interface UiConversation {
   id: string;
