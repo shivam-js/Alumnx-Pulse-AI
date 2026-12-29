@@ -137,10 +137,4 @@ npm run build       # Production build verification
 
 ---
 
-## Live Demo & Deliverables
-
-- **GitHub Repository:** https://github.com/shivam-js/Alumnx-Pulse-AI
-- **Deployed App URL:** `<TBD — deploy to Vercel before 3 Jan 2027>`
-- **Test Login:** `<TBD — provide reviewer credentials in submission form, never sensitive production creds>`
-- **Explanation Video (2–3 min):** `<TBD — Loom / YouTube Unlisted link>`
 - **License:** MIT
