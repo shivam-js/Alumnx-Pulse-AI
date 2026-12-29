@@ -78,10 +78,10 @@ export const MessageItem = memo(function MessageItem({
         </div>
       )}
 
-      <div className={cn("flex", isUser ? "justify-end" : "justify-start")}>
+      <div className={cn("flex min-w-0", isUser ? "justify-end" : "justify-start")}>
         <div
           className={cn(
-            "group relative max-w-[90%] rounded-2xl px-4 py-2.5 shadow-sm transition-colors duration-150 sm:max-w-[78%]",
+            "group relative min-w-0 max-w-[94%] overflow-hidden rounded-2xl px-3.5 py-2.5 shadow-sm transition-colors duration-150 sm:max-w-[78%] sm:px-4",
             isUser
               ? "rounded-tr-sm bg-whatsapp-userBubble text-slate-900 dark:bg-whatsapp-nightUserBubble dark:text-slate-50"
               : "rounded-tl-sm bg-whatsapp-aiBubble text-slate-900 dark:bg-whatsapp-nightAiBubble dark:text-slate-100",
@@ -105,11 +105,11 @@ export const MessageItem = memo(function MessageItem({
           )}
 
           {msg.attachmentMeta ? (
-            <div className="flex items-center gap-3 rounded-xl bg-white/80 p-2.5 ring-1 ring-emerald-200 dark:bg-whatsapp-nightSidebar/80 dark:ring-emerald-700/60">
+            <div className="flex min-w-0 max-w-full items-center gap-2.5 overflow-hidden rounded-xl bg-white/80 p-2.5 ring-1 ring-emerald-200 dark:bg-whatsapp-nightSidebar/80 dark:ring-emerald-700/60">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-rose-500 text-xs font-bold text-white">
                 {msg.attachmentMeta.filename.toLowerCase().endsWith(".pdf") ? "PDF" : "DOC"}
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                   {msg.attachmentMeta.filename}
                 </p>
@@ -121,7 +121,7 @@ export const MessageItem = memo(function MessageItem({
           ) : (
             <div
               className={cn(
-                "prose prose-sm max-w-none text-sm leading-relaxed prose-p:my-1 prose-ul:my-1 prose-li:my-0.5 dark:prose-invert",
+                "prose prose-sm max-w-none break-words text-[13.5px] leading-relaxed [overflow-wrap:anywhere] prose-p:my-1 prose-ul:my-1 prose-li:my-0.5 dark:prose-invert sm:text-sm",
                 !isUser && "pr-6",
               )}
             >
@@ -142,10 +142,10 @@ export const MessageItem = memo(function MessageItem({
               {uniqueCitations.map((cit) => (
                 <span
                   key={`${msg.id}-cit-${cit.sectionPath}`}
-                  className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-whatsapp-nightSidebar dark:text-slate-300"
+                  className="inline-flex max-w-full items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-whatsapp-nightSidebar dark:text-slate-300"
                 >
                   <FileText className="h-2.5 w-2.5 shrink-0" />
-                  {cit.sectionPath}
+                  <span className="truncate">{cit.sectionPath}</span>
                 </span>
               ))}
             </div>

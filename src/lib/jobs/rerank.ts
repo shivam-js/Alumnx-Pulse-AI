@@ -21,49 +21,173 @@ import {
   scoreJobDeterministically,
 } from "./scorer";
 
+const KNOWN_TECH_SKILLS: readonly string[] = [
+  "Python", "JavaScript", "TypeScript", "Java", "C++", "C#", "Go", "Rust", "SQL", "HTML", "CSS",
+  "React", "Next.js", "Vue", "Angular", "Node.js", "Express", "FastAPI", "Flask", "Django",
+  "Spring Boot", "REST API", "GraphQL", "Tailwind CSS", "Bootstrap", "Redux", "Prisma", "Drizzle",
+  "PostgreSQL", "MySQL", "MongoDB", "Redis", "SQLite", "Supabase", "Firebase", "pgvector",
+  "Pinecone", "ChromaDB", "Vector Databases", "Machine Learning", "Deep Learning", "NLP",
+  "Generative AI", "LLMs", "RAG", "LangChain", "LangGraph", "CrewAI", "Agno", "Google ADK",
+  "OpenAI API", "Gemini API", "Claude API", "MCP", "Prompt Engineering", "AI Agents",
+  "PyTorch", "TensorFlow", "Scikit-learn", "Pandas", "NumPy", "Matplotlib", "Computer Vision",
+  "OpenCV", "Hugging Face", "Transformers", "Docker", "Kubernetes", "AWS", "GCP", "Azure",
+  "Vercel", "Git", "GitHub", "GitHub Actions", "CI/CD", "Linux", "Testing", "Vitest", "Jest",
+  "Pytest", "Playwright", "Data Analysis", "Power BI", "Tableau", "Excel", "Statistics",
+];
+
+/**
+ * Deterministic safety-net extractor: scans resume text for known technical skills
+ * so even if an LLM omits keys or returns partial JSON, skills are NEVER 0.
+ */
+export function extractDeterministicSkills(resumeText: string): string[] {
+  const lower = resumeText.toLowerCase();
+  const found: string[] = [];
+  for (const skill of KNOWN_TECH_SKILLS) {
+    const escaped = skill.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const boundary = /^[a-z0-9]/.test(skill) && /[a-z0-9]$/.test(skill);
+    const re = boundary ? new RegExp(`\\b${escaped}\\b`, "i") : new RegExp(escaped, "i");
+    if (re.test(lower)) {
+      found.push(skill);
+    }
+  }
+  return Array.from(new Set(found));
+}
+
 function safeParseJson<T>(raw: string, fallback: T): T {
   try {
     const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
-    return JSON.parse(cleaned) as T;
+    const firstBrace = cleaned.indexOf("{");
+    const lastBrace = cleaned.lastIndexOf("}");
+    const slice =
+      firstBrace !== -1 && lastBrace > firstBrace
+        ? cleaned.slice(firstBrace, lastBrace + 1)
+        : cleaned;
+    return JSON.parse(slice) as T;
   } catch {
     return fallback;
   }
+}
+
+function toStrArr(val: unknown): string[] {
+  if (!Array.isArray(val)) return [];
+  return val
+    .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+    .map((v) => v.trim());
+}
+
+/**
+ * Accepts BOTH camelCase and snake_case keys from LLM output, clamps arrays safely,
+ * and merges with deterministic skill extraction so profiles are always rich & valid.
+ */
+export function normalizeResumeProfilePayload(
+  rawObj: unknown,
+  fallbackResumeText: string,
+): ResumeProfile {
+  const rec = (rawObj && typeof rawObj === "object" ? rawObj : {}) as Record<string, unknown>;
+  const detSkills = extractDeterministicSkills(fallbackResumeText);
+
+  const llmSkills = toStrArr(rec.skills ?? rec.hard_skills ?? rec.technical_skills);
+  const llmTools = toStrArr(rec.tools ?? rec.frameworks ?? rec.technologies);
+  const mergedSkills = Array.from(new Set([...llmSkills, ...detSkills]));
+
+  const rawSeniority = String(rec.seniority ?? rec.experience_level ?? "unknown").toLowerCase();
+  const seniority: ResumeProfile["seniority"] =
+    rawSeniority === "intern" ||
+    rawSeniority === "entry" ||
+    rawSeniority === "mid" ||
+    rawSeniority === "senior" ||
+    rawSeniority === "lead"
+      ? rawSeniority
+      : /\b(intern|fresher|student|graduate)\b/i.test(fallbackResumeText)
+        ? "entry"
+        : "unknown";
+
+  const rawRemote = String(rec.remotePreference ?? rec.remote_preference ?? "any").toLowerCase();
+  const remotePreference: ResumeProfile["remotePreference"] =
+    rawRemote === "remote" || rawRemote === "hybrid" || rawRemote === "onsite"
+      ? rawRemote
+      : "any";
+
+  const rawExp = rec.experienceYears ?? rec.experience_years;
+  const experienceYears =
+    typeof rawExp === "number" && Number.isFinite(rawExp) && rawExp >= 0 && rawExp <= 60
+      ? rawExp
+      : null;
+
+  const targetRoles = toStrArr(rec.targetRoles ?? rec.target_roles);
+  const rawKeywords = toStrArr(rec.searchKeywords ?? rec.search_keywords);
+  const searchKeywords = (
+    rawKeywords.length > 0
+      ? rawKeywords
+      : targetRoles.length > 0
+        ? targetRoles
+        : mergedSkills.slice(0, 2).length > 0
+          ? ["AI Engineer", mergedSkills[0]!]
+          : ["AI Engineer"]
+  ).slice(0, 3);
+
+  const candidate = {
+    candidateSummary:
+      typeof (rec.candidateSummary ?? rec.candidate_summary ?? rec.summary) === "string" &&
+      String(rec.candidateSummary ?? rec.candidate_summary ?? rec.summary).trim().length > 0
+        ? String(rec.candidateSummary ?? rec.candidate_summary ?? rec.summary).trim()
+        : `Candidate profile with ${mergedSkills.length} detected technical skills.`,
+    skills: mergedSkills,
+    tools: llmTools,
+    experienceYears,
+    seniority,
+    targetRoles: targetRoles.length > 0 ? targetRoles : ["AI Engineer", "Software Engineer"],
+    domains: toStrArr(rec.domains),
+    education: toStrArr(rec.education),
+    certifications: toStrArr(rec.certifications),
+    preferredLocations: toStrArr(rec.preferredLocations ?? rec.preferred_locations),
+    remotePreference,
+    searchKeywords,
+  };
+
+  const validated = ResumeProfileSchema.safeParse(candidate);
+  if (validated.success) return validated.data;
+
+  return {
+    candidateSummary: `Candidate profile with ${detSkills.length} detected technical skills.`,
+    skills: detSkills,
+    tools: [],
+    experienceYears: null,
+    seniority: "unknown",
+    targetRoles: ["AI Engineer", "Software Engineer"],
+    domains: [],
+    education: [],
+    certifications: [],
+    preferredLocations: [],
+    remotePreference: "any",
+    searchKeywords: ["AI Engineer"],
+  };
 }
 
 export async function extractStructuredResumeProfile(
   sanitizedResumeText: string,
   onTelemetry?: (t: TelemetryRecord) => void,
 ): Promise<ResumeProfile> {
-  const { text } = await generateWithTelemetry({
-    stage: "resume_extraction",
-    systemInstruction: RESUME_EXTRACTION_PROMPT,
-    contents: wrapUntrustedResumeForPrompt(sanitizedResumeText),
-    temperature: 0.1,
-    maxOutputTokens: 2048,
-    responseMimeType: "application/json",
-    thinkingLevel: "minimal",
-    onTelemetry,
-  });
+  try {
+    const { text } = await generateWithTelemetry({
+      stage: "resume_extraction",
+      systemInstruction: RESUME_EXTRACTION_PROMPT,
+      contents: wrapUntrustedResumeForPrompt(sanitizedResumeText),
+      temperature: 0.1,
+      maxOutputTokens: 2048,
+      responseMimeType: "application/json",
+      thinkingLevel: "minimal",
+      onTelemetry,
+    });
 
-  const parsed = ResumeProfileSchema.safeParse(safeParseJson(text, {}));
-  if (!parsed.success) {
-    logger.warn("Resume JSON extraction failed strict schema check; using safe fallback");
-    return {
-      candidateSummary: "Candidate profile parsed from uploaded resume.",
-      skills: [],
-      tools: [],
-      experienceYears: null,
-      seniority: "unknown",
-      targetRoles: ["AI Engineer"],
-      domains: [],
-      education: [],
-      certifications: [],
-      preferredLocations: [],
-      remotePreference: "any",
-      searchKeywords: ["AI Engineer"],
-    };
+    const parsedObj = safeParseJson(text, {});
+    return normalizeResumeProfilePayload(parsedObj, sanitizedResumeText);
+  } catch (err) {
+    logger.warn("LLM resume extraction failed; using deterministic skill extractor", {
+      error: err instanceof Error ? err.message : "unknown_extract_error",
+    });
+    return normalizeResumeProfilePayload({}, sanitizedResumeText);
   }
-  return parsed.data;
 }
 
 export interface MatchJobsResult {
@@ -75,11 +199,11 @@ export interface MatchJobsResult {
 }
 
 /**
- * Multi-stage Smart Job Matching Pipeline (beats raw search_jobs_by_resume output):
+ * Multi-stage Smart Job Matching Pipeline:
  * 1. Parallel read-only MCP calls (search_jobs_by_resume + targeted search_jobs_by_keyword)
  * 2. Deduplicate by canonical HTTPS URL & (company, title)
  * 3. Deterministic weighted scoring (skill synonyms + role + seniority + location)
- * 4. Gemini 3.8 Flash semantic re-ranking + concise "why it fits" & skill gaps
+ * 4. LLM semantic re-ranking + concise "why it fits" & skill gaps
  * 5. Post-LLM HTTPS URL integrity check + verified Alumnx KB upskilling bridge
  */
 export async function matchJobsForResume(
@@ -204,6 +328,10 @@ export async function matchJobsForResume(
       const matchScore = llm
         ? combineHybridJobScore(item.deterministicScore, llm.llmScore)
         : item.deterministicScore;
+      const matched =
+        llm?.matchedSkills?.length && llm.matchedSkills.length > 0
+          ? llm.matchedSkills
+          : item.matchedSkills;
       const missingSkills = llm?.missingSkills ?? [];
       return {
         title: item.job.title,
@@ -214,8 +342,10 @@ export async function matchJobsForResume(
         matchScore,
         fitReason:
           llm?.fitReason ??
-          `Matches ${item.matchedSkills.length} key skills from your resume (${item.matchedSkills.slice(0, 3).join(", ") || "role alignment"}).`,
-        matchedSkills: llm?.matchedSkills?.length ? llm.matchedSkills : item.matchedSkills,
+          (matched.length > 0
+            ? `Strong overlap on ${matched.slice(0, 4).join(", ")} for this role.`
+            : `Recommended based on role & experience alignment with your profile.`),
+        matchedSkills: matched,
         missingSkills,
         sourceTool: item.job.sourceTool,
         upskillTip: buildUpskillTip(missingSkills),

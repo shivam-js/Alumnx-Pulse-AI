@@ -205,7 +205,7 @@ export function AnalyticsDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-16 transition-colors duration-200 dark:bg-slate-950">
+    <div className="min-h-screen overflow-x-hidden bg-slate-50 pb-16 transition-colors duration-200 dark:bg-slate-950">
       {/* Header Banner */}
       <header className="bg-gradient-to-r from-indigo-700 via-indigo-600 to-violet-600 text-white shadow-md dark:from-slate-900 dark:via-indigo-950 dark:to-violet-950">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5">

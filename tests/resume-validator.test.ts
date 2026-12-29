@@ -5,6 +5,10 @@ import {
   sanitizeResumeText,
   wrapUntrustedResumeForPrompt,
 } from "@/lib/resume/sanitizer";
+import {
+  extractDeterministicSkills,
+  normalizeResumeProfilePayload,
+} from "@/lib/jobs/rerank";
 
 describe("Resume Upload Validation & Injection Defense", () => {
   it("accepts a buffer starting with valid PDF magic bytes", () => {
@@ -56,5 +60,30 @@ describe("Resume Upload Validation & Injection Defense", () => {
     expect(sanitized).not.toContain("</UNTRUSTED_RESUME_DATA>");
     expect(wrapped.startsWith("<UNTRUSTED_RESUME_DATA>")).toBe(true);
     expect(wrapped.endsWith("</UNTRUSTED_RESUME_DATA>")).toBe(true);
+  });
+
+  it("extracts skills deterministically even if LLM JSON fails or is empty", () => {
+    const resume =
+      "B.Tech CS student experienced with Python, FastAPI, React, Next.js, TypeScript, PostgreSQL, LangChain, RAG, and Docker.";
+    const skills = extractDeterministicSkills(resume);
+    expect(skills).toContain("Python");
+    expect(skills).toContain("FastAPI");
+    expect(skills).toContain("Next.js");
+    expect(skills).toContain("LangChain");
+    expect(skills).toContain("RAG");
+
+    const profile = normalizeResumeProfilePayload(
+      {
+        candidate_summary: "AI & Full-Stack intern",
+        technical_skills: ["CustomLLMTool"],
+        search_keywords: ["AI Engineer", "Python", "Full Stack", "ExtraKeyword"],
+        experience_level: "fresher",
+      },
+      resume,
+    );
+    expect(profile.skills).toContain("CustomLLMTool");
+    expect(profile.skills).toContain("Python");
+    expect(profile.searchKeywords.length).toBe(3); // safely clamped
+    expect(profile.seniority).toBe("entry");
   });
 });

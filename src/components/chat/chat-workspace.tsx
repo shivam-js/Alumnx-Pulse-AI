@@ -651,7 +651,7 @@ export function ChatWorkspace({
   );
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-100 dark:bg-whatsapp-nightBg">
+    <div className="flex h-[100dvh] w-full max-w-[100vw] overflow-hidden bg-slate-100 dark:bg-whatsapp-nightBg">
       {/* Desktop Sidebar */}
       <aside className="hidden w-80 shrink-0 border-r border-slate-200 dark:border-whatsapp-nightBorder md:block">
         {sidebarContent}
@@ -675,7 +675,7 @@ export function ChatWorkspace({
       {/* Main WhatsApp Chat Column */}
       <div
         className={cn(
-          "wa-wallpaper relative flex flex-1 flex-col transition-colors duration-200",
+          "wa-wallpaper relative flex min-w-0 flex-1 flex-col overflow-hidden transition-colors duration-200",
           dragOver && "ring-4 ring-inset ring-emerald-400",
         )}
         onDragOver={(e) => {
@@ -705,27 +705,29 @@ export function ChatWorkspace({
           </div>
         )}
 
-        {/* Top Bar */}
-        <header className="flex h-16 shrink-0 items-center justify-between bg-whatsapp-header px-3 text-white shadow-sm dark:bg-whatsapp-nightPanel sm:px-4">
-          <div className="flex min-w-0 items-center gap-2.5">
+        {/* Top Bar (Mobile-First, Zero Overflow!) */}
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 overflow-hidden bg-whatsapp-header px-2.5 text-white shadow-sm dark:bg-whatsapp-nightPanel sm:h-16 sm:px-4">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
               aria-label="Open chat history"
-              className="rounded-lg p-2 transition hover:bg-white/15 md:hidden"
+              className="shrink-0 rounded-lg p-1.5 transition hover:bg-white/15 md:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white font-bold text-whatsapp-header">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-whatsapp-header sm:h-10 sm:w-10 sm:text-base">
               A
             </div>
-            <div className="min-w-0 leading-tight">
-              <h1 className="truncate text-sm font-semibold sm:text-base">
-                Alumnx AI Labs Assistant
+            <div className="min-w-0 flex-1 leading-tight">
+              <h1 className="truncate text-[13.5px] font-semibold sm:text-base">
+                <span className="sm:hidden">Alumnx Pulse</span>
+                <span className="hidden sm:inline">Alumnx AI Labs Assistant</span>
               </h1>
-              <p className="flex items-center gap-1.5 text-[11px] text-emerald-100 dark:text-slate-300">
-                <span className="h-2 w-2 rounded-full bg-emerald-300" />
-                online · grounded KB + read-only MCP
+              <p className="flex items-center gap-1.5 truncate text-[10.5px] text-emerald-100 dark:text-slate-300 sm:text-[11px]">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-300 sm:h-2 sm:w-2" />
+                <span className="sm:hidden">online · KB &amp; MCP</span>
+                <span className="hidden sm:inline">online · grounded KB + read-only MCP</span>
               </p>
             </div>
           </div>
@@ -745,12 +747,12 @@ export function ChatWorkspace({
             <button
               type="button"
               onClick={() => setShowCostDrawer((v) => !v)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white/15 px-3 text-xs font-semibold transition hover:bg-white/25 active:scale-95"
+              className="inline-flex h-8 items-center gap-1 rounded-xl bg-white/15 px-2 text-[11px] font-semibold transition hover:bg-white/25 active:scale-95 sm:h-9 sm:gap-1.5 sm:px-3 sm:text-xs"
             >
-              <Coins className="h-3.5 w-3.5" />
-              {activeConvo ? formatUsd(activeConvo.totalCostUsd) : "$0.0000"}
+              <Coins className="h-3.5 w-3.5 shrink-0" />
+              <span>{activeConvo ? formatUsd(activeConvo.totalCostUsd) : "$0.00"}</span>
             </button>
-            <ThemeToggle variant="overlay" />
+            <ThemeToggle variant="overlay" className="h-8 w-8 sm:h-9 sm:w-9" />
           </div>
         </header>
 
@@ -762,7 +764,7 @@ export function ChatWorkspace({
             const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
             setShowScrollBottom(distFromBottom > 240);
           }}
-          className="flex-1 overflow-y-auto px-3 py-4 sm:px-6"
+          className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-2.5 py-3 sm:px-6 sm:py-4"
         >
           {loadingThread ? (
             <div className="mx-auto flex max-w-3xl flex-col gap-3">
@@ -853,8 +855,8 @@ export function ChatWorkspace({
           </div>
         )}
 
-        {/* Composer */}
-        <footer className="shrink-0 bg-[#F0F2F5] px-3 py-2.5 transition-colors duration-200 dark:bg-whatsapp-nightPanel sm:px-6">
+        {/* Composer (safe-area aware on iOS/Android!) */}
+        <footer className="shrink-0 bg-[#F0F2F5] px-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2 transition-colors duration-200 dark:bg-whatsapp-nightPanel sm:px-6 sm:py-2.5">
           <div className="mx-auto flex max-w-3xl items-end gap-2">
             <input
               ref={fileInputRef}

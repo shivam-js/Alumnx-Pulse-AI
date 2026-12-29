@@ -122,10 +122,11 @@ export async function POST(req: Request) {
   const matchResult = await matchJobsForResume(profile, redacted, (t) => telemetry.push(t));
   const latencyMs = Date.now() - startedAt;
 
-  const topSkills = [...profile.skills, ...profile.tools].slice(0, 6).join(", ");
+  const uniqueSkills = Array.from(new Set([...profile.skills, ...profile.tools]));
+  const topSkills = uniqueSkills.slice(0, 6).join(", ");
   const assistantSummary =
     matchResult.jobCards.length > 0
-      ? `Thanks for sharing your resume! I extracted **${profile.skills.length + profile.tools.length} skills**${topSkills ? ` (e.g. ${topSkills})` : ""} and ranked **${matchResult.jobCards.length} best-fit roles** from **${matchResult.dedupedCount} unique Alumnx Jobs listings** (${matchResult.rawCandidateCount} raw retrieved via read-only MCP).\n\n${matchResult.overallAdvice}`
+      ? `Thanks for sharing your resume! I extracted **${uniqueSkills.length} skills**${topSkills ? ` (e.g. ${topSkills})` : ""} and ranked **${matchResult.jobCards.length} best-fit roles** from **${matchResult.dedupedCount} unique Alumnx Jobs listings** (${matchResult.rawCandidateCount} raw retrieved via read-only MCP).\n\n${matchResult.overallAdvice}`
       : matchResult.overallAdvice;
 
   const [savedAiMsg] = await db
