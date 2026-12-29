@@ -24,8 +24,12 @@ jobs:
 
       - name: Secret leak check (basic regex gate)
         run: |
-          if grep -rnE "AIza[0-9A-Za-z_-]{30,}|api\.alumnx\.com/mcp/(?!REPLACE|xxxx|<)[A-Za-z0-9_-]+" src/ scripts/ docs/ README.md; then
-            echo "::error::Potential secret or personal MCP URL detected!"
+          if git grep -nE "AIza[0-9A-Za-z_-]{30,}" -- ':!.github/workflows/ci.yml'; then
+            echo "::error::Potential Gemini API key detected!"
+            exit 1
+          fi
+          if git grep -nE "api\.alumnx\.com/mcp/[A-Za-z0-9_-]+" -- ':!.github/workflows/ci.yml' ':!SECURITY.md' ':!tests/' | grep -vE "REPLACE|xxxx|<"; then
+            echo "::error::Potential personal Alumnx MCP URL detected!"
             exit 1
           fi
 
