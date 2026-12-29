@@ -272,6 +272,67 @@ export function AnalyticsDashboard() {
           </div>
         )}
 
+        {/* FDE Executive Insights Strip (Unit Economics & Actionable Telemetry) */}
+        <section className="grid gap-3 rounded-2xl border border-indigo-200/70 bg-gradient-to-r from-indigo-50 via-white to-emerald-50/70 p-4 shadow-sm dark:border-indigo-900/70 dark:from-indigo-950/50 dark:via-slate-900 dark:to-emerald-950/30 sm:grid-cols-2 lg:grid-cols-4">
+          {loading && !data ? (
+            <>
+              <div className="h-12 animate-pulse rounded-xl bg-slate-200/70 dark:bg-slate-800" />
+              <div className="h-12 animate-pulse rounded-xl bg-slate-200/70 dark:bg-slate-800" />
+              <div className="h-12 animate-pulse rounded-xl bg-slate-200/70 dark:bg-slate-800" />
+              <div className="h-12 animate-pulse rounded-xl bg-slate-200/70 dark:bg-slate-800" />
+            </>
+          ) : (
+            (() => {
+              const avgCostPerQuery =
+                data && data.kpis.totalQueries > 0
+                  ? data.kpis.totalCostUsd / data.kpis.totalQueries
+                  : 0;
+              const projected1k = avgCostPerQuery * 1000;
+              const topTopic = data?.categories[0]?.category ?? "—";
+              const humanPct =
+                data?.sentiment.sources.find((s) => s.key === "HUMAN_PROVIDED")?.percentage ?? 0;
+              const aiPct =
+                data?.sentiment.sources.find((s) => s.key === "AI_EVALUATED")?.percentage ?? 0;
+              return (
+                <>
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">
+                      Avg Cost / Query
+                    </p>
+                    <p className="mt-0.5 text-lg font-bold text-slate-900 dark:text-white">
+                      {formatUsd(avgCostPerQuery)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                      Projected / 1,000 Queries
+                    </p>
+                    <p className="mt-0.5 text-lg font-bold text-slate-900 dark:text-white">
+                      ${projected1k.toFixed(2)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-violet-700 dark:text-violet-300">
+                      Top Learner Intent
+                    </p>
+                    <p className="mt-0.5 truncate text-lg font-bold text-slate-900 dark:text-white">
+                      {topTopic}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+                      Feedback Coverage Split
+                    </p>
+                    <p className="mt-0.5 text-lg font-bold text-slate-900 dark:text-white">
+                      {humanPct}% Human · {aiPct}% AI
+                    </p>
+                  </div>
+                </>
+              );
+            })()
+          )}
+        </section>
+
         {/* Source Filter Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">

@@ -444,6 +444,21 @@ export function ChatWorkspace({
     router.refresh();
   }
 
+  const handleQuickPrompt = useCallback(
+    (prompt: string) => {
+      void handleSendMessage(prompt);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeId, sending],
+  );
+
+  const lastAssistantId = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i]?.role === "assistant") return messages[i]!.id;
+    }
+    return null;
+  }, [messages]);
+
   const filteredConvos = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return conversations;
@@ -807,6 +822,7 @@ export function ChatWorkspace({
                   <MessageItem
                     key={msg.id}
                     msg={msg}
+                    isLatestAssistant={!sending && !uploading && msg.id === lastAssistantId}
                     showDatePill={curDate !== prevDate}
                     dateLabel={curDate}
                     usage={usageByMessage.get(msg.id) ?? []}
@@ -814,17 +830,31 @@ export function ChatWorkspace({
                     isExpanded={expandedTokenId === msg.id}
                     onToggleExpand={handleToggleExpand}
                     onFeedback={handleFeedback}
+                    onQuickPrompt={handleQuickPrompt}
                   />
                 );
               })}
 
               {(sending || uploading) && (
                 <div className="flex animate-fade-in justify-start">
-                  <div className="rounded-2xl rounded-tl-sm bg-white px-4 py-2.5 text-xs font-medium text-slate-600 shadow-sm dark:bg-whatsapp-nightPanel dark:text-slate-300">
-                    <span className="inline-flex items-center gap-2">
+                  <div className="rounded-2xl rounded-tl-sm bg-white px-4 py-3 text-xs shadow-sm dark:bg-whatsapp-nightPanel">
+                    <div className="flex items-center gap-2 font-medium text-slate-700 dark:text-slate-200">
                       <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-                      {statusText || "Working..."}
-                    </span>
+                      <span>{statusText || "Working..."}</span>
+                    </div>
+                    <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-slate-400">
+                      {(uploading
+                        ? ["Validate", "Extract Skills", "MCP Search", "Re-rank"]
+                        : ["Intent", "KB / MCP", "Ground & Meter"]
+                      ).map((step, i) => (
+                        <span key={step} className="inline-flex items-center gap-1">
+                          {i > 0 && <span>→</span>}
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-whatsapp-nightSidebar">
+                            {step}
+                          </span>
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
@@ -857,6 +887,10 @@ export function ChatWorkspace({
 
         {/* Composer (safe-area aware on iOS/Android!) */}
         <footer className="shrink-0 bg-[#F0F2F5] px-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2 transition-colors duration-200 dark:bg-whatsapp-nightPanel sm:px-6 sm:py-2.5">
+          <p className="mx-auto mb-1.5 hidden max-w-3xl items-center justify-between px-1 text-[10px] text-slate-500 dark:text-slate-400 sm:flex">
+            <span>Attach PDF / DOCX resume (≤ 5 MB) · Ephemeral &amp; one-click deletable</span>
+            <span>Enter to send · Shift+Enter for new line</span>
+          </p>
           <div className="mx-auto flex max-w-3xl items-end gap-2">
             <input
               ref={fileInputRef}

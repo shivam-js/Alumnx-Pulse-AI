@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -13,7 +13,9 @@ import {
   FileText,
   Frown,
   Meh,
+  ShieldCheck,
   Smile,
+  Sparkles,
 } from "lucide-react";
 import { cn, formatBytes, formatTokens, formatUsd } from "@/lib/utils";
 import { JobCard } from "./job-card";
@@ -27,8 +29,31 @@ function formatTime(iso: string): string {
   }
 }
 
+function getContextualSuggestions(msg: UiMessage): string[] {
+  if (msg.jobCards && msg.jobCards.length > 0) {
+    return [
+      "Which key skills should I highlight for these roles?",
+      "Which Alumnx program closes my skill gaps?",
+      "Filter to remote or hybrid opportunities",
+    ];
+  }
+  if (msg.abstained) {
+    return [
+      "What programs does Alumnx AI Labs offer?",
+      "Find AI Engineer jobs on Alumnx",
+      "How can I contact Alumnx support?",
+    ];
+  }
+  return [
+    "When does the next cohort start?",
+    "Compare Standard vs Placement Support",
+    "Share a few alumni success stories",
+  ];
+}
+
 interface MessageItemProps {
   msg: UiMessage;
+  isLatestAssistant: boolean;
   showDatePill: boolean;
   dateLabel: string;
   usage: UiUsageEvent[];
@@ -36,10 +61,12 @@ interface MessageItemProps {
   isExpanded: boolean;
   onToggleExpand: (msgId: string) => void;
   onFeedback: (msgId: string, sentiment: "HAPPY" | "NEUTRAL" | "NOT_HAPPY") => void;
+  onQuickPrompt: (prompt: string) => void;
 }
 
 export const MessageItem = memo(function MessageItem({
   msg,
+  isLatestAssistant,
   showDatePill,
   dateLabel,
   usage,
@@ -47,8 +74,10 @@ export const MessageItem = memo(function MessageItem({
   isExpanded,
   onToggleExpand,
   onFeedback,
+  onQuickPrompt,
 }: MessageItemProps) {
   const [copied, setCopied] = useState(false);
+  const [jobFilter, setJobFilter] = useState<"all" | "remote" | "strong">("all");
   const isUser = msg.role === "user";
 
   const msgCost = usage.reduce((s, u) => s + Number(u.estimatedCostUsd), 0);
@@ -57,6 +86,31 @@ export const MessageItem = memo(function MessageItem({
   const uniqueCitations = msg.citations
     ? Array.from(new Map(msg.citations.map((cit) => [cit.sectionPath, cit])).values()).slice(0, 3)
     : [];
+
+  const filteredJobs = useMemo(() => {
+    const cards = msg.jobCards ?? [];
+    if (jobFilter === "remote") {
+      return cards.filter((j) =>
+        /remote|hybrid|anywhere/i.test(`${j.location} ${j.workMode ?? ""}`),
+      );
+    }
+    if (jobFilter === "strong") {
+      return cards.filter((j) => j.matchScore >= 70);
+    }
+    return cards;
+  }, [msg.jobCards, jobFilter]);
+
+  const remoteCount = useMemo(
+    () =>
+      (msg.jobCards ?? []).filter((j) =>
+        /remote|hybrid|anywhere/i.test(`${j.location} ${j.workMode ?? ""}`),
+      ).length,
+    [msg.jobCards],
+  );
+  const strongCount = useMemo(
+    () => (msg.jobCards ?? []).filter((j) => j.matchScore >= 70).length,
+    [msg.jobCards],
+  );
 
   async function handleCopy() {
     try {
@@ -67,6 +121,8 @@ export const MessageItem = memo(function MessageItem({
       // ignore clipboard restrictions
     }
   }
+
+  const suggestions = !isUser && isLatestAssistant ? getContextualSuggestions(msg) : [];
 
   return (
     <div className="animate-fade-slide-up">
@@ -87,7 +143,6 @@ export const MessageItem = memo(function MessageItem({
               : "rounded-tl-sm bg-whatsapp-aiBubble text-slate-900 dark:bg-whatsapp-nightAiBubble dark:text-slate-100",
           )}
         >
-          {/* Copy reply button (AI messages) */}
           {!isUser && (
             <button
               type="button"
@@ -129,11 +184,54 @@ export const MessageItem = memo(function MessageItem({
             </div>
           )}
 
+          {/* Interactive Job Cards + Filter Bar */}
           {msg.jobCards && msg.jobCards.length > 0 && (
             <div className="mt-3 space-y-2.5">
-              {msg.jobCards.map((job) => (
-                <JobCard key={`${msg.id}-${job.jobUrl}`} job={job} />
-              ))}
+              {msg.jobCards.length > 1 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 dark:bg-whatsapp-nightSidebar/80">
+                  <div className="flex flex-wrap items-center gap-1">
+                    {(
+                      [
+                        { id: "all", label: `All (${msg.jobCards.length})` },
+                        ...(remoteCount > 0
+                          ? [{ id: "remote", label: `Remote/Hybrid (${remoteCount})` }]
+                          : []),
+                        ...(strongCount > 0
+                          ? [{ id: "strong", label: `70%+ Match (${strongCount})` }]
+                          : []),
+                      ] as { id: "all" | "remote" | "strong"; label: string }[]
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setJobFilter(opt.id)}
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-[10px] font-semibold transition",
+                          jobFilter === opt.id
+                            ? "bg-indigo-600 text-white"
+                            : "bg-white text-slate-600 hover:bg-slate-200 dark:bg-whatsapp-nightPanel dark:text-slate-300 dark:hover:bg-slate-700",
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[9.5px] font-medium text-slate-500 dark:text-slate-400">
+                    <ShieldCheck className="h-3 w-3 text-emerald-500" />
+                    Read-only MCP · Hybrid rank
+                  </span>
+                </div>
+              )}
+
+              {filteredJobs.length > 0 ? (
+                filteredJobs.map((job) => (
+                  <JobCard key={`${msg.id}-${job.jobUrl}`} job={job} />
+                ))
+              ) : (
+                <p className="py-3 text-center text-xs text-slate-400">
+                  No roles match this filter. Tap All to view all recommendations.
+                </p>
+              )}
             </div>
           )}
 
@@ -158,7 +256,7 @@ export const MessageItem = memo(function MessageItem({
 
           {!isUser && (
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-whatsapp-nightBorder">
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 {(
                   [
                     { key: "HAPPY", label: "Happy", Icon: Smile },
@@ -188,7 +286,7 @@ export const MessageItem = memo(function MessageItem({
                   );
                 })}
                 {feedback && (
-                  <span className="ml-1 text-[9px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-400">
+                  <span className="ml-1 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
                     {feedback.source === "HUMAN_PROVIDED" ? "Human" : "AI Eval"}
                   </span>
                 )}
@@ -238,6 +336,23 @@ export const MessageItem = memo(function MessageItem({
           )}
         </div>
       </div>
+
+      {/* Contextual Smart Follow-Up Chips (only on latest assistant turn!) */}
+      {suggestions.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5 pl-1">
+          {suggestions.map((chip) => (
+            <button
+              key={chip}
+              type="button"
+              onClick={() => onQuickPrompt(chip)}
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-200/80 bg-white/95 px-2.5 py-1 text-[11px] font-medium text-emerald-800 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-400 hover:bg-emerald-50 active:scale-95 dark:border-whatsapp-nightBorder dark:bg-whatsapp-nightPanel dark:text-emerald-300 dark:hover:border-emerald-600 dark:hover:bg-slate-700"
+            >
+              <Sparkles className="h-3 w-3 shrink-0" />
+              <span>{chip}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 });
