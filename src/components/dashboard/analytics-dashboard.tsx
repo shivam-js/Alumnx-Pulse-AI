@@ -638,7 +638,7 @@ export function AnalyticsDashboard() {
 
         {/* Row 4: Recent Conversations Table */}
         <section className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
             <div>
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                 Recent Conversations
@@ -647,6 +647,9 @@ export function AnalyticsDashboard() {
                 Click any row to inspect full turn-by-turn transcript &amp; stage costs
               </p>
             </div>
+            <span className="shrink-0 text-[10px] font-medium text-slate-400 md:hidden">
+              Swipe table →
+            </span>
           </div>
 
           <div className="overflow-x-auto">
@@ -695,7 +698,13 @@ export function AnalyticsDashboard() {
                 ) : (
                   <tr>
                     <td colSpan={7} className="px-5 py-10 text-center text-slate-400">
-                      No conversations found for this filter yet.
+                      <p>No conversations found for this filter yet.</p>
+                      <Link
+                        href="/chat"
+                        className="mt-2 inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                      >
+                        Start a Chat
+                      </Link>
                     </td>
                   </tr>
                 )}

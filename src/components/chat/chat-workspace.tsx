@@ -16,14 +16,17 @@ import {
   MessageSquarePlus,
   Paperclip,
   Pencil,
+  RotateCcw,
   Search,
   Send,
   Trash2,
+  WifiOff,
   X,
 } from "lucide-react";
 import { cn, formatTokens, formatUsd } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { MessageItem } from "./message-item";
+import { TypingBubble } from "./typing-bubble";
 import type {
   UiActiveResume,
   UiConversation,
@@ -78,6 +81,9 @@ export function ChatWorkspace({
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [creatingChat, setCreatingChat] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
+  const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
   const [statusText, setStatusText] = useState("");
   const [errorBanner, setErrorBanner] = useState("");
   const [expandedTokenId, setExpandedTokenId] = useState<string | null>(null);
@@ -203,6 +209,18 @@ export function ChatWorkspace({
     el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
   }, [input]);
 
+  // Network awareness so users get a calm indicator if connection drops
+  useEffect(() => {
+    const update = () => setIsOnline(navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+
   function handleSelectConversation(id: string) {
     setMobileSidebarOpen(false);
     setShowScrollBottom(false);
@@ -230,29 +248,36 @@ export function ChatWorkspace({
   }
 
   async function handleNewChat() {
+    if (creatingChat) return;
+    setCreatingChat(true);
     setErrorBanner("");
+    setLastFailedPrompt(null);
     setMobileSidebarOpen(false);
     setShowScrollBottom(false);
-    const res = await fetch("/api/conversations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: "New Chat" }),
-    });
-    if (!res.ok) return;
-    const data = await res.json();
-    const created = data.conversation as UiConversation;
-    const emptyDetail: CachedConvoDetail = {
-      conversation: created,
-      messages: [],
-      usageEvents: [],
-      feedbackMap: {},
-      activeResume: null,
-    };
-    detailCacheRef.current.set(created.id, emptyDetail);
-    setConversations((prev) => [created, ...prev]);
-    setActiveId(created.id);
-    applyDetail(emptyDetail);
-    textareaRef.current?.focus();
+    try {
+      const res = await fetch("/api/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: "New Chat" }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const created = data.conversation as UiConversation;
+      const emptyDetail: CachedConvoDetail = {
+        conversation: created,
+        messages: [],
+        usageEvents: [],
+        feedbackMap: {},
+        activeResume: null,
+      };
+      detailCacheRef.current.set(created.id, emptyDetail);
+      setConversations((prev) => [created, ...prev]);
+      setActiveId(created.id);
+      applyDetail(emptyDetail);
+      textareaRef.current?.focus();
+    } finally {
+      setCreatingChat(false);
+    }
   }
 
   async function handleRenameSubmit(id: string) {
@@ -307,6 +332,7 @@ export function ChatWorkspace({
     if (!text || sending) return;
 
     setErrorBanner("");
+    setLastFailedPrompt(null);
     setInput("");
     setSending(true);
     setStatusText("Understanding your question...");
@@ -329,6 +355,7 @@ export function ChatWorkspace({
       if (!res.ok || !res.body) {
         const errData = await res.json().catch(() => ({}));
         setErrorBanner(errData.error ?? "Failed to get response.");
+        setLastFailedPrompt(text);
         setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
         return;
       }
@@ -357,6 +384,7 @@ export function ChatWorkspace({
             setStatusText(payload.text ?? "Thinking...");
           } else if (ev === "error") {
             setErrorBanner(payload.error ?? "Error generating reply.");
+            setLastFailedPrompt(text);
           } else if (ev === "message") {
             smoothScrollNextRef.current = true;
             await loadConversationDetail(convoId, { silent: true });
@@ -368,7 +396,8 @@ export function ChatWorkspace({
         }
       }
     } catch {
-      setErrorBanner("Connection interrupted. Please try again.");
+      setErrorBanner("Connection interrupted. Please check your internet and try again.");
+      setLastFailedPrompt(text);
     } finally {
       setSending(false);
       setStatusText("");
@@ -539,12 +568,17 @@ export function ChatWorkspace({
         <div className="flex items-center gap-1">
           <button
             type="button"
+            disabled={creatingChat}
             onClick={() => void handleNewChat()}
             title="New chat"
             aria-label="New chat"
-            className="rounded-lg p-2 transition hover:bg-white/15 active:scale-95"
+            className="rounded-lg p-2 transition hover:bg-white/15 active:scale-95 disabled:opacity-50"
           >
-            <MessageSquarePlus className="h-4 w-4" />
+            {creatingChat ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <MessageSquarePlus className="h-4 w-4" />
+            )}
           </button>
           <button
             type="button"
@@ -816,7 +850,7 @@ export function ChatWorkspace({
                 A
               </div>
               <h2 className="text-xl font-bold text-slate-800 dark:text-white sm:text-2xl">
-                How can I help you today?
+                Hi {user.name.split(" ")[0]}, how can I help?
               </h2>
               <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
                 Ask about Alumnx programs &amp; cohorts, or attach your resume to find matching jobs.
@@ -857,20 +891,7 @@ export function ChatWorkspace({
               })}
 
               {(sending || uploading) && (
-                <div className="flex animate-fade-in justify-start">
-                  <div className="inline-flex items-center gap-2 rounded-2xl rounded-tl-sm bg-white px-4 py-3 shadow-sm dark:bg-whatsapp-nightPanel">
-                    <span className="flex items-center gap-1">
-                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.3s]" />
-                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.15s]" />
-                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400" />
-                    </span>
-                    {uploading && (
-                      <span className="text-xs font-medium text-slate-500 dark:text-slate-300">
-                        Analyzing resume...
-                      </span>
-                    )}
-                  </div>
-                </div>
+                <TypingBubble mode={uploading ? "resume" : "chat"} />
               )}
 
               <div ref={endRef} />
@@ -890,12 +911,38 @@ export function ChatWorkspace({
           </button>
         )}
 
+        {!isOnline && (
+          <div className="mx-auto mb-2 flex w-[calc(100%-1.5rem)] max-w-3xl animate-fade-in items-center justify-center gap-2 rounded-xl bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-800 ring-1 ring-amber-200 dark:bg-amber-950/80 dark:text-amber-200 dark:ring-amber-800">
+            <WifiOff className="h-3.5 w-3.5 shrink-0" />
+            <span>You&apos;re offline — reconnect to send messages.</span>
+          </div>
+        )}
+
         {errorBanner && (
-          <div className="mx-auto mb-2 flex w-[calc(100%-2rem)] max-w-3xl animate-fade-in items-center justify-between rounded-xl bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-700 ring-1 ring-rose-200 dark:bg-rose-950/80 dark:text-rose-200 dark:ring-rose-800">
-            <span>{errorBanner}</span>
-            <button type="button" onClick={() => setErrorBanner("")}>
-              <X className="h-3.5 w-3.5" />
-            </button>
+          <div className="mx-auto mb-2 flex w-[calc(100%-1.5rem)] max-w-3xl animate-fade-in items-center justify-between gap-2 rounded-xl bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-700 ring-1 ring-rose-200 dark:bg-rose-950/80 dark:text-rose-200 dark:ring-rose-800">
+            <span className="min-w-0 flex-1 break-words">{errorBanner}</span>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {lastFailedPrompt && (
+                <button
+                  type="button"
+                  onClick={() => void handleSendMessage(lastFailedPrompt)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-rose-100 px-2 py-1 text-[11px] font-semibold text-rose-800 transition hover:bg-rose-200 dark:bg-rose-900/70 dark:text-rose-100"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Retry
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Dismiss error"
+                onClick={() => {
+                  setErrorBanner("");
+                  setLastFailedPrompt(null);
+                }}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         )}
 
