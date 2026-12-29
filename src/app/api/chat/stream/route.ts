@@ -5,6 +5,7 @@ import { conversations } from "@/db/schema";
 import { getCurrentSession } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { runChatTurn } from "@/lib/agent/orchestrator";
+import { evaluateConversationSentimentAsync } from "@/lib/analytics/evaluator";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -62,8 +63,16 @@ export async function POST(req: Request) {
           parsed.data.conversationId,
           parsed.data.message,
           (statusText) => send("status", { text: statusText }),
+          { deferEval: true },
         );
+        // Deliver the full answer IMMEDIATELY to the UI, then persist AI_EVALUATED
+        // sentiment before closing the SSE stream (100% safe on Vercel serverless!).
         send("message", result);
+        await evaluateConversationSentimentAsync(
+          parsed.data.conversationId,
+          result.messageId,
+          result.requestId,
+        );
         send("done", { ok: true });
       } catch (err) {
         send("error", {

@@ -27,6 +27,7 @@ export interface TurnResult {
   jobCards: JobCardPayload[];
   abstained: boolean;
   latencyMs: number;
+  requestId: string;
   telemetry: TelemetryRecord[];
   totals: {
     inputTokens: number;
@@ -56,6 +57,7 @@ export async function runChatTurn(
   conversationId: string,
   userMessage: string,
   onStatus?: (status: string) => void,
+  options?: { deferEval?: boolean },
 ): Promise<TurnResult> {
   const startedAt = Date.now();
   const requestId = randomUUID();
@@ -275,8 +277,8 @@ export async function runChatTurn(
     );
   }
 
-  // Trigger non-blocking AI sentiment evaluation (strictly AI_EVALUATED)
-  if (savedAiMsg) {
+  // Trigger non-blocking AI sentiment evaluation (or defer to Next.js after() on Vercel!)
+  if (savedAiMsg && !options?.deferEval) {
     void evaluateConversationSentimentAsync(conversationId, savedAiMsg.id, requestId);
   }
 
@@ -299,6 +301,7 @@ export async function runChatTurn(
     jobCards,
     abstained,
     latencyMs,
+    requestId,
     telemetry,
     totals,
   };

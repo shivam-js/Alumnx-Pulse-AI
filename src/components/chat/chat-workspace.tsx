@@ -241,6 +241,10 @@ export function ChatWorkspace({ user }: { user: { userId: string; name: string; 
           } else if (ev === "message") {
             await loadConversationDetail(convoId);
             await loadConversations();
+            // Refresh once after async AI_EVALUATED sentiment completes via Next.js after()
+            setTimeout(() => {
+              void loadConversationDetail(convoId);
+            }, 3500);
           }
         }
       }
@@ -599,15 +603,21 @@ export function ChatWorkspace({ user }: { user: { userId: string; name: string; 
 
                         {!isUser && msg.citations && msg.citations.length > 0 && (
                           <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2">
-                            {msg.citations.slice(0, 3).map((cit, i) => (
-                              <span
-                                key={`${msg.id}-cit-${i}`}
-                                className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600"
-                              >
-                                <FileText className="h-2.5 w-2.5" />
-                                {cit.sectionPath}
-                              </span>
-                            ))}
+                            {Array.from(
+                              new Map(
+                                msg.citations.map((cit) => [cit.sectionPath, cit]),
+                              ).values(),
+                            )
+                              .slice(0, 3)
+                              .map((cit) => (
+                                <span
+                                  key={`${msg.id}-cit-${cit.sectionPath}`}
+                                  className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600"
+                                >
+                                  <FileText className="h-2.5 w-2.5" />
+                                  {cit.sectionPath}
+                                </span>
+                              ))}
                           </div>
                         )}
 

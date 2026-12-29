@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { conversations, jobRecommendations, messages, resumes } from "@/db/schema";
@@ -162,7 +162,9 @@ export async function POST(req: Request) {
   await persistUsageEvents(conversationId, savedAiMsg?.id ?? null, requestId, telemetry);
 
   if (savedAiMsg) {
-    void evaluateConversationSentimentAsync(conversationId, savedAiMsg.id, requestId);
+    after(async () => {
+      await evaluateConversationSentimentAsync(conversationId, savedAiMsg.id, requestId);
+    });
   }
 
   const totals = telemetry.reduce(
