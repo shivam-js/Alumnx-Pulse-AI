@@ -20,12 +20,42 @@ interface SectionBlock {
   text: string;
 }
 
+interface ParsedHeading {
+  level: number;
+  title: string;
+}
+
 /**
- * Splits Markdown by heading hierarchy (#, ##, ###) and preserves section breadcrumbs
- * so every retrieved chunk retains its semantic context (e.g. "Programs > AI FDE").
+ * Detects BOTH Markdown headings (#, ##, ###) AND Google-Docs exported numbered headings
+ * (e.g. "1.  About Alumnx AI Labs", "3.1  AI FDE Accelerator", "5.6  Success stories").
+ * Ignores long prose sentences starting with numbers.
  */
-function splitByHeadings(markdown: string): SectionBlock[] {
-  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+function parseHeadingLine(line: string): ParsedHeading | null {
+  const trimmed = line.trim();
+  if (!trimmed) return null;
+
+  const mdMatch = /^(#{1,3})\s+(.+?)\s*$/.exec(trimmed);
+  if (mdMatch && mdMatch[1] && mdMatch[2]) {
+    return { level: mdMatch[1].length, title: mdMatch[2].trim() };
+  }
+
+  // Numbered subsection e.g. "3.1  AI FDE Accelerator"
+  const subMatch = /^(\d+\.\d+)\s{1,4}([A-Z][^\n]{2,80})$/.exec(trimmed);
+  if (subMatch && subMatch[1] && subMatch[2] && !subMatch[2].endsWith(".")) {
+    return { level: 2, title: `${subMatch[1]} ${subMatch[2].trim()}` };
+  }
+
+  // Top-level numbered section e.g. "1.  About Alumnx AI Labs"
+  const topMatch = /^(\d+)\.\s{2,}([A-Z][^\n]{2,80})$/.exec(trimmed);
+  if (topMatch && topMatch[1] && topMatch[2] && !topMatch[2].endsWith(".")) {
+    return { level: 1, title: `${topMatch[1]}. ${topMatch[2].trim()}` };
+  }
+
+  return null;
+}
+
+function splitByHeadings(docText: string): SectionBlock[] {
+  const lines = docText.replace(/\r\n/g, "\n").split("\n");
   const headingStack: string[] = [];
   const sections: SectionBlock[] = [];
   let buffer: string[] = [];
@@ -34,7 +64,7 @@ function splitByHeadings(markdown: string): SectionBlock[] {
     const text = buffer.join("\n").trim();
     if (text.length > 0) {
       sections.push({
-        sectionPath: headingStack.length > 0 ? headingStack.join(" > ") : "General",
+        sectionPath: headingStack.length > 0 ? headingStack.join(" > ") : "Overview",
         text,
       });
     }
@@ -42,13 +72,11 @@ function splitByHeadings(markdown: string): SectionBlock[] {
   };
 
   for (const line of lines) {
-    const match = /^(#{1,3})\s+(.+?)\s*$/.exec(line);
-    if (match && match[1] && match[2]) {
+    const heading = parseHeadingLine(line);
+    if (heading) {
       flush();
-      const level = match[1].length;
-      const title = match[2].trim();
-      headingStack.length = level - 1;
-      headingStack[level - 1] = title;
+      headingStack.length = heading.level - 1;
+      headingStack[heading.level - 1] = heading.title;
     } else {
       buffer.push(line);
     }
@@ -64,7 +92,7 @@ export interface ChunkOptions {
 }
 
 export function chunkKnowledgeBaseMarkdown(
-  markdown: string,
+  docText: string,
   options: ChunkOptions = {},
 ): KbChunkDraft[] {
   const maxTokens = options.maxTokens ?? 420;
@@ -72,7 +100,7 @@ export function chunkKnowledgeBaseMarkdown(
   const maxChars = maxTokens * 4;
   const overlapChars = overlapTokens * 4;
 
-  const sections = splitByHeadings(markdown);
+  const sections = splitByHeadings(docText);
   const chunks: KbChunkDraft[] = [];
 
   for (const section of sections) {
@@ -89,15 +117,17 @@ export function chunkKnowledgeBaseMarkdown(
       continue;
     }
 
-    // Split long section into overlapping windows preferring paragraph boundaries.
     let start = 0;
     while (start < section.text.length) {
       let end = Math.min(section.text.length, start + maxChars);
       if (end < section.text.length) {
         const lastPara = section.text.lastIndexOf("\n\n", end);
+        const lastNewline = section.text.lastIndexOf("\n", end);
         const lastSpace = section.text.lastIndexOf(" ", end);
-        if (lastPara > start + maxChars * 0.5) {
+        if (lastPara > start + maxChars * 0.45) {
           end = lastPara;
+        } else if (lastNewline > start + maxChars * 0.6) {
+          end = lastNewline;
         } else if (lastSpace > start + maxChars * 0.7) {
           end = lastSpace;
         }
