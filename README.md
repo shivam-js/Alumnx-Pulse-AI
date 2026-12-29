@@ -9,20 +9,18 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript)](#tech-stack)
 [![Gemini](https://img.shields.io/badge/Google_GenAI-Gemini_3.5_Flash--Lite_%2B_4_Hydrogen-4285F4?logo=google)](#tech-stack)
 [![MCP](https://img.shields.io/badge/MCP-Read--Only_Allowlist-4F46E5)](#security--safety)
-[![Postgres](https://img.shields.io/badge/Supabase-pgvector_%2B_GIN_FTS-336791?logo=postgresql)](#system-overview)
+[![Postgres](https://img.shields.io/badge/Supabase-pgvector_%2B_GIN_FTS-336791?logo=postgresql)](#architecture-diagrams)
 
 ---
 
-## Live Links & Deliverables
+## Live Links
 
-| Deliverable | Link / Details |
+| Item | Link |
 | --- | --- |
 | **Live Deployed App** | https://alumnx-pulse-ai.vercel.app |
 | **System Health Check** *(boolean flags only)* | https://alumnx-pulse-ai.vercel.app/api/health |
 | **GitHub Repository** | https://github.com/shivam-js/Alumnx-Pulse-AI |
-| **Architecture & Flowcharts** | [ARCHITECTURE.md](./ARCHITECTURE.md) |
-| **Test Reviewer Login** | Provided in the official submission form *(never committed to public repo)* |
-| **Explanation Video (2–3 min)** | `<TBD — record using DEMO-VIDEO-SCRIPT.md>` |
+| **Test Reviewer Login** | Shared privately via the official submission form *(never committed to GitHub)* |
 
 ---
 
@@ -75,22 +73,15 @@ Prospective learners visiting **Alumnx AI Labs** need fast, accurate, zero-hallu
 
 ---
 
-## System Overview
+## Architecture Diagrams
 
-```mermaid
-flowchart LR
-    U[User / Evaluator] --> UI[Next.js 15 Web App<br/>Chat · Resume · Analytics · Dark/Light]
-    UI --> API[API Route Handlers<br/>JWT Auth · Rate Limit · hnd1 Tokyo]
-    API --> ORCH[Agent Orchestrator<br/>Fast-Path Router + Cost Metering]
-    ORCH --> KB[Hybrid KB RAG<br/>pgvector HNSW + GIN FTS + RRF]
-    ORCH --> RES[Resume Parser<br/>Magic Bytes · unpdf/mammoth · Safety Net]
-    ORCH --> MCP[Alumnx Jobs MCP Client<br/>READ-ONLY Allowlist]
-    ORCH --> LLM[Google GenAI SDK<br/>3.5 Flash-Lite + 4 Hydrogen Fallback]
-    ORCH --> DB[(Supabase PostgreSQL<br/>10 Tables + Effective-Dated Pricing)]
-    MCP -->|search_jobs_by_keyword<br/>search_jobs_by_resume| PORTAL[Alumnx Jobs MCP Server]
-```
+### End-to-End System Architecture
 
-> Complete flowcharts, DB ERD, and API contracts: **[ARCHITECTURE.md](./ARCHITECTURE.md)** (submitted for Milestone 1).
+![Alumnx Pulse System Architecture](./docs/01-Alumnx-Pulse-System-Architecture.png)
+
+### Agent Execution Flowchart
+
+![Alumnx Pulse Agent Execution Flowchart](./docs/02-Alumnx-Pulse-Agent-Flowchart.png)
 
 ---
 
