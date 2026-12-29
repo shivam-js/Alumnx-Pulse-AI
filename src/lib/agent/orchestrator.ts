@@ -147,6 +147,15 @@ export async function runChatTurn(
     // Default safely to kb_qa
   }
 
+  if (
+    hasResume &&
+    /\b(skill gap|gaps?|close my|highlight|these roles|my resume|filter.*remote|above jobs)\b/i.test(
+      userMessage,
+    )
+  ) {
+    route.intent = "resume_followup";
+  }
+
   let content = "";
   let citations: Citation[] = [];
   let jobCards: JobCardPayload[] = [];
@@ -171,7 +180,7 @@ export async function runChatTurn(
       content = `Here are the top open roles from the Alumnx Jobs portal matching **"${keyword}"**:`;
     }
   } else if (route.intent === "resume_followup" && hasResume) {
-    onStatus?.("Analyzing your resume & matched roles...");
+    onStatus?.("Reviewing your profile & matched roles...");
     const profileJson = JSON.stringify(activeResumes[0]?.parsedProfile ?? {});
     const jobsJson = JSON.stringify(
       recentJobs.map((j) => ({
@@ -184,11 +193,16 @@ export async function runChatTurn(
         fitReason: j.fitReason,
       })),
     );
+    const kbSnippet = await searchHybridKb("AI FDE Accelerator curriculum weeks RAG agents MCP", {
+      topK: 3,
+      onTelemetry: (t) => telemetry.push(t),
+    }).catch(() => null);
+    const programContext = kbSnippet?.chunks.map((c) => c.content).join("\n\n") ?? "";
     const gen = await generateWithTelemetry({
       stage: "resume_followup",
       systemInstruction:
-        "You are Alumnx Pulse, a concise career advisor. Answer the user's follow-up strictly using their parsed resume profile and previously matched job cards below. Do not fabricate job URLs or salaries.",
-      contents: `Resume Profile:\n${profileJson}\n\nMatched Jobs:\n${jobsJson}\n\nConversation:\n${historyText}\n\nQuestion: ${userMessage}`,
+        "You are Alumnx Pulse, a warm and concise career advisor. Answer the user's follow-up using their parsed resume profile, matched jobs, and the verified Alumnx program context below. Do not fabricate URLs, fees, or salaries.",
+      contents: `Resume Profile:\n${profileJson}\n\nMatched Jobs:\n${jobsJson}\n\nVerified Alumnx Program Context:\n${programContext}\n\nConversation:\n${historyText}\n\nQuestion: ${userMessage}`,
       temperature: 0.3,
       maxOutputTokens: 1500,
       thinkingLevel: "minimal",

@@ -17,7 +17,6 @@ import {
   Pencil,
   Search,
   Send,
-  ShieldCheck,
   Trash2,
   X,
 } from "lucide-react";
@@ -376,7 +375,7 @@ export function ChatWorkspace({
   async function handleResumeFile(file: File) {
     setErrorBanner("");
     setUploading(true);
-    setStatusText("Validating & parsing resume, matching Alumnx Jobs...");
+    setStatusText("Analyzing your resume...");
     smoothScrollNextRef.current = true;
     try {
       const convoId = await ensureConversation();
@@ -548,14 +547,14 @@ export function ChatWorkspace({
         <div className="mt-2.5 grid grid-cols-2 gap-1.5">
           <Link
             href="/"
-            className="flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-whatsapp-nightBorder dark:bg-whatsapp-nightPanel dark:text-slate-200 dark:hover:bg-slate-700"
+            className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 transition hover:bg-slate-100 dark:border-whatsapp-nightBorder dark:bg-whatsapp-nightPanel/70 dark:text-slate-300 dark:hover:bg-whatsapp-nightPanel dark:hover:text-white"
           >
             <Home className="h-3.5 w-3.5" />
             Home
           </Link>
           <Link
             href="/dashboard"
-            className="flex items-center justify-center gap-1 rounded-lg border border-indigo-100 bg-indigo-50 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-800/70 dark:bg-indigo-950/70 dark:text-indigo-300 dark:hover:bg-indigo-900/70"
+            className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 transition hover:bg-slate-100 dark:border-whatsapp-nightBorder dark:bg-whatsapp-nightPanel/70 dark:text-slate-300 dark:hover:bg-whatsapp-nightPanel dark:hover:text-white"
           >
             <BarChart3 className="h-3.5 w-3.5" />
             Dashboard
@@ -735,14 +734,12 @@ export function ChatWorkspace({
               A
             </div>
             <div className="min-w-0 flex-1 leading-tight">
-              <h1 className="truncate text-[13.5px] font-semibold sm:text-base">
-                <span className="sm:hidden">Alumnx Pulse</span>
-                <span className="hidden sm:inline">Alumnx AI Labs Assistant</span>
+              <h1 className="truncate text-[14px] font-semibold sm:text-base">
+                Alumnx AI Labs Assistant
               </h1>
-              <p className="flex items-center gap-1.5 truncate text-[10.5px] text-emerald-100 dark:text-slate-300 sm:text-[11px]">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-300 sm:h-2 sm:w-2" />
-                <span className="sm:hidden">online · KB &amp; MCP</span>
-                <span className="hidden sm:inline">online · grounded KB + read-only MCP</span>
+              <p className="flex items-center gap-1.5 text-[11px] text-emerald-100 dark:text-emerald-300/90">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-300" />
+                online
               </p>
             </div>
           </div>
@@ -788,17 +785,15 @@ export function ChatWorkspace({
               <div className="ml-auto h-10 w-44 animate-pulse rounded-2xl rounded-tr-sm bg-emerald-200/70 dark:bg-emerald-900/40" />
             </div>
           ) : messages.length === 0 ? (
-            <div className="mx-auto mt-10 max-w-xl animate-fade-slide-up text-center">
-              <div className="mx-auto mb-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-xs font-medium text-emerald-700 shadow-sm dark:bg-whatsapp-nightPanel dark:text-emerald-300">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Strictly grounded in official Alumnx KB
+            <div className="mx-auto mt-10 max-w-xl animate-fade-slide-up text-center sm:mt-16">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-whatsapp-header text-2xl font-bold text-white shadow-md">
+                A
               </div>
-              <h2 className="text-xl font-bold text-slate-800 dark:text-white">
-                Ask anything about Alumnx AI Labs or match your resume
+              <h2 className="text-xl font-bold text-slate-800 dark:text-white sm:text-2xl">
+                How can I help you today?
               </h2>
               <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
-                Drag &amp; drop or click the paperclip below to upload your PDF/DOCX resume
-                for smart, ranked job recommendations.
+                Ask about Alumnx programs &amp; cohorts, or attach your resume to find matching jobs.
               </p>
               <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
                 {STARTER_PROMPTS.map((prompt) => (
@@ -837,24 +832,17 @@ export function ChatWorkspace({
 
               {(sending || uploading) && (
                 <div className="flex animate-fade-in justify-start">
-                  <div className="rounded-2xl rounded-tl-sm bg-white px-4 py-3 text-xs shadow-sm dark:bg-whatsapp-nightPanel">
-                    <div className="flex items-center gap-2 font-medium text-slate-700 dark:text-slate-200">
-                      <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-                      <span>{statusText || "Working..."}</span>
-                    </div>
-                    <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-slate-400">
-                      {(uploading
-                        ? ["Validate", "Extract Skills", "MCP Search", "Re-rank"]
-                        : ["Intent", "KB / MCP", "Ground & Meter"]
-                      ).map((step, i) => (
-                        <span key={step} className="inline-flex items-center gap-1">
-                          {i > 0 && <span>→</span>}
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-whatsapp-nightSidebar">
-                            {step}
-                          </span>
-                        </span>
-                      ))}
-                    </div>
+                  <div className="inline-flex items-center gap-2 rounded-2xl rounded-tl-sm bg-white px-4 py-3 shadow-sm dark:bg-whatsapp-nightPanel">
+                    <span className="flex items-center gap-1">
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.3s]" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.15s]" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400" />
+                    </span>
+                    {uploading && (
+                      <span className="text-xs font-medium text-slate-500 dark:text-slate-300">
+                        Analyzing resume...
+                      </span>
+                    )}
                   </div>
                 </div>
               )}
@@ -885,13 +873,9 @@ export function ChatWorkspace({
           </div>
         )}
 
-        {/* Composer (safe-area aware on iOS/Android!) */}
-        <footer className="shrink-0 bg-[#F0F2F5] px-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2 transition-colors duration-200 dark:bg-whatsapp-nightPanel sm:px-6 sm:py-2.5">
-          <p className="mx-auto mb-1.5 hidden max-w-3xl items-center justify-between px-1 text-[10px] text-slate-500 dark:text-slate-400 sm:flex">
-            <span>Attach PDF / DOCX resume (≤ 5 MB) · Ephemeral &amp; one-click deletable</span>
-            <span>Enter to send · Shift+Enter for new line</span>
-          </p>
-          <div className="mx-auto flex max-w-3xl items-end gap-2">
+        {/* Composer (clean, WhatsApp-style, safe-area aware) */}
+        <footer className="shrink-0 bg-[#F0F2F5] px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 transition-colors duration-200 dark:bg-whatsapp-nightPanel sm:px-6 sm:py-3">
+          <div className="mx-auto flex max-w-3xl items-center gap-2">
             <input
               ref={fileInputRef}
               type="file"
@@ -925,8 +909,8 @@ export function ChatWorkspace({
                   void handleSendMessage();
                 }
               }}
-              placeholder="Ask about Alumnx programs, cohorts, or attach your resume..."
-              className="max-h-32 flex-1 resize-none rounded-2xl bg-white px-4 py-3 text-sm text-slate-900 shadow-sm outline-none transition focus:ring-2 focus:ring-emerald-200 dark:bg-whatsapp-nightSidebar dark:text-white dark:placeholder-slate-400 dark:focus:ring-emerald-700"
+              placeholder="Type a message"
+              className="max-h-28 min-h-[42px] min-w-0 flex-1 resize-none rounded-2xl bg-white px-4 py-2.5 text-sm leading-snug text-slate-900 shadow-sm outline-none transition focus:ring-2 focus:ring-emerald-200 dark:bg-whatsapp-nightSidebar dark:text-white dark:placeholder-slate-400 dark:focus:ring-emerald-700"
             />
 
             <button

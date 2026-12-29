@@ -13,7 +13,6 @@ import {
   FileText,
   Frown,
   Meh,
-  ShieldCheck,
   Smile,
   Sparkles,
 } from "lucide-react";
@@ -33,7 +32,7 @@ function getContextualSuggestions(msg: UiMessage): string[] {
   if (msg.jobCards && msg.jobCards.length > 0) {
     return [
       "Which key skills should I highlight for these roles?",
-      "Which Alumnx program closes my skill gaps?",
+      "What does the AI FDE Accelerator cover?",
       "Filter to remote or hybrid opportunities",
     ];
   }
@@ -184,42 +183,36 @@ export const MessageItem = memo(function MessageItem({
             </div>
           )}
 
-          {/* Interactive Job Cards + Filter Bar */}
+          {/* Interactive Job Cards + Clean Filter Bar */}
           {msg.jobCards && msg.jobCards.length > 0 && (
             <div className="mt-3 space-y-2.5">
               {msg.jobCards.length > 1 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 dark:bg-whatsapp-nightSidebar/80">
-                  <div className="flex flex-wrap items-center gap-1">
-                    {(
-                      [
-                        { id: "all", label: `All (${msg.jobCards.length})` },
-                        ...(remoteCount > 0
-                          ? [{ id: "remote", label: `Remote/Hybrid (${remoteCount})` }]
-                          : []),
-                        ...(strongCount > 0
-                          ? [{ id: "strong", label: `70%+ Match (${strongCount})` }]
-                          : []),
-                      ] as { id: "all" | "remote" | "strong"; label: string }[]
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setJobFilter(opt.id)}
-                        className={cn(
-                          "rounded-full px-2 py-0.5 text-[10px] font-semibold transition",
-                          jobFilter === opt.id
-                            ? "bg-indigo-600 text-white"
-                            : "bg-white text-slate-600 hover:bg-slate-200 dark:bg-whatsapp-nightPanel dark:text-slate-300 dark:hover:bg-slate-700",
-                        )}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-[9.5px] font-medium text-slate-500 dark:text-slate-400">
-                    <ShieldCheck className="h-3 w-3 text-emerald-500" />
-                    Read-only MCP · Hybrid rank
-                  </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: "all", label: `All (${msg.jobCards.length})` },
+                      ...(remoteCount > 0
+                        ? [{ id: "remote", label: `Remote / Hybrid (${remoteCount})` }]
+                        : []),
+                      ...(strongCount > 0
+                        ? [{ id: "strong", label: `70%+ Match (${strongCount})` }]
+                        : []),
+                    ] as { id: "all" | "remote" | "strong"; label: string }[]
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setJobFilter(opt.id)}
+                      className={cn(
+                        "rounded-full px-2.5 py-0.5 text-[10.5px] font-medium transition",
+                        jobFilter === opt.id
+                          ? "bg-whatsapp-header text-white dark:bg-emerald-600"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-whatsapp-nightSidebar dark:text-slate-300 dark:hover:bg-slate-700",
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
               )}
 
@@ -235,7 +228,7 @@ export const MessageItem = memo(function MessageItem({
             </div>
           )}
 
-          {!isUser && uniqueCitations.length > 0 && (
+          {!isUser && !msg.abstained && uniqueCitations.length > 0 && (
             <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2 dark:border-whatsapp-nightBorder">
               {uniqueCitations.map((cit) => (
                 <span
@@ -296,14 +289,15 @@ export const MessageItem = memo(function MessageItem({
                 <button
                   type="button"
                   onClick={() => onToggleExpand(msg.id)}
-                  className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:bg-indigo-950/70 dark:text-indigo-300 dark:hover:bg-indigo-900/70"
+                  title="View token & cost breakdown for this reply"
+                  className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-whatsapp-nightSidebar dark:hover:text-slate-200"
                 >
-                  <Coins className="h-3 w-3" />
+                  <Coins className="h-2.5 w-2.5" />
                   {formatTokens(msgTok)} · {formatUsd(msgCost)}
                   {isExpanded ? (
-                    <ChevronUp className="h-3 w-3" />
+                    <ChevronUp className="h-2.5 w-2.5" />
                   ) : (
-                    <ChevronDown className="h-3 w-3" />
+                    <ChevronDown className="h-2.5 w-2.5" />
                   )}
                 </button>
               )}
