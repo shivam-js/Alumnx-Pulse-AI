@@ -60,36 +60,36 @@ flowchart TB
 
 ```mermaid
 flowchart TD
-    START([User sends message or uploads resume]) --> AUTH[Verify session & rate limit]
-    AUTH --> PERSIST[Save user message to DB]
-    PERSIST --> CTX[Load recent turns + rolling summary + active resume profile]
-    CTX --> INTENT[Stage: intent_classification<br/>gemini-3.5-flash-lite]
+    START(["User sends message or uploads resume"]) --> AUTH["Verify session & rate limit"]
+    AUTH --> PERSIST["Save user message to PostgreSQL"]
+    PERSIST --> CTX["Load recent turns + rolling summary + active resume profile"]
+    CTX --> INTENT["Stage: intent_classification (gemini-3.5-flash-lite, minimal thinking)"]
 
-    INTENT -->|kb_qa / program / cohort / founder| EMBED[Stage: query_embedding<br/>gemini-embedding-001]
-    EMBED --> HYBRID[Hybrid Search: pgvector Top-10 + FTS Top-10<br/>Reciprocal Rank Fusion -> Top-5]
-    HYBRID --> GATE{Top RRF / Cosine score<br/>above threshold?}
-    GATE -->|No| ABSTAIN[Strict Abstention Response:<br/>'Not found in Alumnx Knowledge Base']
-    GATE -->|Yes| GEN_KB[Stage: kb_generation<br/>gemini-3.8-flash w/ citations & strict grounding]
+    INTENT -->|"kb_qa / program / cohort / founder"| EMBED["Stage: query_embedding (gemini-embedding-001, 768-dim)"]
+    EMBED --> HYBRID["Hybrid Search: pgvector Top-10 + Postgres FTS Top-10 -> RRF Top-5"]
+    HYBRID --> GATE{"Top similarity or keyword hit above threshold?"}
+    GATE -->|"No"| ABSTAIN["Strict Abstention: 'Not found in Alumnx Knowledge Base'"]
+    GATE -->|"Yes"| GEN_KB["Stage: kb_generation (gemini-3.8-flash w/ citations & strict grounding)"]
 
-    INTENT -->|job_search_keyword| KW[MCP Tool: search_jobs_by_keyword<br/>Read-Only Allowlist]
-    KW --> RANK_KW[Filter + Rank + Verified Portal Links]
+    INTENT -->|"job_search_keyword"| KW["MCP Tool: search_jobs_by_keyword (Read-Only Allowlist)"]
+    KW --> RANK_KW["Filter + Rank + Verified HTTPS Portal Links"]
 
-    INTENT -->|resume_upload| VALIDATE[Validate MIME + Magic Bytes + <= 5MB]
-    VALIDATE --> EXTRACT[Extract text -> Injection Guard -> Stage: resume_extraction<br/>gemini-3.8-flash JSON Schema]
-    EXTRACT --> MCP_MULTI["Parallel MCP Calls (NO post_job!):<br/>1. search_jobs_by_resume<br/>2. search_jobs_by_keyword (2-3 role/skill queries)"]
-    MCP_MULTI --> DEDUP[Deduplicate by job_id / canonical URL]
-    DEDUP --> FILTER[Hard/Soft Filter: location, mode, experience]
-    FILTER --> RERANK["Stage: job_reranking<br/>Hybrid Score (55% deterministic + 45% LLM)"]
-    RERANK --> BRIDGE[Optional KB lookup for gap-skill Alumnx programs]
-    BRIDGE --> JOB_CARDS[Format Rich Job Cards w/ Exact MCP URLs]
+    INTENT -->|"resume_upload"| VALIDATE["Validate size <= 5MB + PDF/DOCX/DOC magic bytes"]
+    VALIDATE --> EXTRACT["Extract text -> PII Redact + Injection Guard -> Stage: resume_extraction (gemini-3.8-flash JSON)"]
+    EXTRACT --> MCP_MULTI["Parallel Read-Only MCP Calls (post_job BLOCKED!): 1. search_jobs_by_resume | 2. search_jobs_by_keyword x2-3"]
+    MCP_MULTI --> DEDUP["Deduplicate by canonical URL & (company, title)"]
+    DEDUP --> FILTER["Filter: location, remote preference, seniority"]
+    FILTER --> RERANK["Stage: job_reranking (55% deterministic + 45% gemini-3.8-flash)"]
+    RERANK --> BRIDGE["Optional KB lookup for gap-skill Alumnx programs"]
+    BRIDGE --> JOB_CARDS["Format Rich Job Cards w/ Exact MCP URLs"]
 
-    INTENT -->|resume_followup| FOLLOWUP[Stage: resume_followup_gen<br/>Grounded in saved resume profile + cached jobs]
-    INTENT -->|out_of_scope| ABSTAIN
+    INTENT -->|"resume_followup"| FOLLOWUP["Stage: resume_followup (grounded in profile + cached jobs)"]
+    INTENT -->|"out_of_scope"| ABSTAIN
 
-    GEN_KB & ABSTAIN & RANK_KW & JOB_CARDS & FOLLOWUP --> SAVE_AI[Persist assistant message + citations + job cards]
-    SAVE_AI --> USAGE[Write stage-wise usage_events w/ pricing snapshot<br/>Roll up query & conversation totals]
-    USAGE --> STREAM([Stream final response + token pill to UI])
-    STREAM -.-> ASYNC[Post-response background job:<br/>Stage: question_category + sentiment_eval<br/>(ONLY marks AI_EVALUATED when human feedback absent)]
+    GEN_KB & ABSTAIN & RANK_KW & JOB_CARDS & FOLLOWUP --> SAVE_AI["Persist assistant reply + citations + job cards"]
+    SAVE_AI --> USAGE["Write stage-wise usage_events w/ effective-dated USD snapshot"]
+    USAGE --> STREAM(["Stream response + expandable query/convo cost pill"])
+    STREAM -.->|"Async post-response"| ASYNC["Stage: question_category + sentiment_eval (gemini-3.5-flash-lite) -> ONLY marked AI_EVALUATED when no human rating"]
 ```
 
 ---
