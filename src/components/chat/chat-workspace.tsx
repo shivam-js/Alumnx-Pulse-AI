@@ -81,7 +81,6 @@ export function ChatWorkspace({
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [creatingChat, setCreatingChat] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
   const [statusText, setStatusText] = useState("");
@@ -247,37 +246,23 @@ export function ChatWorkspace({
     return created.id;
   }
 
-  async function handleNewChat() {
-    if (creatingChat) return;
-    setCreatingChat(true);
+  // 0ms INSTANT New Chat — no blocking network call & zero orphan empty rows in DB!
+  // The database conversation row is created lazily on the first sent message/upload.
+  function handleNewChat() {
+    abortRef.current?.abort();
     setErrorBanner("");
     setLastFailedPrompt(null);
     setMobileSidebarOpen(false);
     setShowScrollBottom(false);
-    try {
-      const res = await fetch("/api/conversations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: "New Chat" }),
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      const created = data.conversation as UiConversation;
-      const emptyDetail: CachedConvoDetail = {
-        conversation: created,
-        messages: [],
-        usageEvents: [],
-        feedbackMap: {},
-        activeResume: null,
-      };
-      detailCacheRef.current.set(created.id, emptyDetail);
-      setConversations((prev) => [created, ...prev]);
-      setActiveId(created.id);
-      applyDetail(emptyDetail);
-      textareaRef.current?.focus();
-    } finally {
-      setCreatingChat(false);
-    }
+    setExpandedTokenId(null);
+    setActiveId(null);
+    setActiveConvo(null);
+    setMessages([]);
+    setUsageEvents([]);
+    setFeedbackMap({});
+    setActiveResume(null);
+    setLoadingThread(false);
+    textareaRef.current?.focus();
   }
 
   async function handleRenameSubmit(id: string) {
@@ -386,12 +371,63 @@ export function ChatWorkspace({
             setErrorBanner(payload.error ?? "Error generating reply.");
             setLastFailedPrompt(text);
           } else if (ev === "message") {
+            // Instant 0ms render directly from the SSE payload (no blocking DB refetch!)
             smoothScrollNextRef.current = true;
-            await loadConversationDetail(convoId, { silent: true });
-            void loadConversations();
+            const aiMsg: UiMessage = {
+              id: payload.messageId,
+              role: "assistant",
+              content: payload.content,
+              questionCategory: payload.questionCategory,
+              citations: payload.citations ?? [],
+              jobCards: payload.jobCards ?? [],
+              abstained: payload.abstained,
+              latencyMs: payload.latencyMs,
+              createdAt: new Date().toISOString(),
+            };
+            const newUsage: UiUsageEvent[] = ((payload.telemetry ?? []) as Array<{
+              stage: string;
+              latencyMs: number;
+              cost: {
+                modelId: string;
+                inputTokens: number;
+                cachedTokens: number;
+                outputTokens: number;
+                thinkingTokens: number;
+                totalTokens: number;
+                estimatedCostUsd: number;
+              };
+            }>).map((rec) => ({
+              messageId: payload.messageId,
+              stage: rec.stage,
+              modelId: rec.cost.modelId,
+              inputTokens: rec.cost.inputTokens,
+              cachedTokens: rec.cost.cachedTokens,
+              outputTokens: rec.cost.outputTokens,
+              thinkingTokens: rec.cost.thinkingTokens,
+              totalTokens: rec.cost.totalTokens,
+              estimatedCostUsd: rec.cost.estimatedCostUsd,
+              latencyMs: rec.latencyMs,
+            }));
+            setMessages((prev) => [...prev, aiMsg]);
+            if (newUsage.length > 0) {
+              setUsageEvents((prev) => [...prev, ...newUsage]);
+            }
+            setActiveConvo((prev) => {
+              if (!prev) return prev;
+              return {
+                ...prev,
+                totalInputTokens: prev.totalInputTokens + (payload.totals?.inputTokens ?? 0),
+                totalOutputTokens: prev.totalOutputTokens + (payload.totals?.outputTokens ?? 0),
+                totalThinkingTokens:
+                  prev.totalThinkingTokens + (payload.totals?.thinkingTokens ?? 0),
+                totalCostUsd:
+                  Number(prev.totalCostUsd) + Number(payload.totals?.costUsd ?? 0),
+              };
+            });
           } else if (ev === "done") {
-            // Stream closes AFTER AI_EVALUATED sentiment is saved on Vercel!
-            await loadConversationDetail(convoId, { silent: true });
+            // Quiet background sync once async AI_EVALUATED sentiment is saved
+            void loadConversationDetail(convoId, { silent: true });
+            void loadConversations();
           }
         }
       }
@@ -568,17 +604,12 @@ export function ChatWorkspace({
         <div className="flex items-center gap-1">
           <button
             type="button"
-            disabled={creatingChat}
-            onClick={() => void handleNewChat()}
+            onClick={handleNewChat}
             title="New chat"
             aria-label="New chat"
-            className="rounded-lg p-2 transition hover:bg-white/15 active:scale-95 disabled:opacity-50"
+            className="rounded-lg p-2 transition hover:bg-white/15 active:scale-95"
           >
-            {creatingChat ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <MessageSquarePlus className="h-4 w-4" />
-            )}
+            <MessageSquarePlus className="h-4 w-4" />
           </button>
           <button
             type="button"

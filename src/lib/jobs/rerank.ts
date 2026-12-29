@@ -210,14 +210,19 @@ export async function matchJobsForResume(
   profile: ResumeProfile,
   sanitizedResumeText: string,
   onTelemetry?: (t: TelemetryRecord) => void,
+  preloadedResumeJobs?: NormalizedJob[],
 ): Promise<MatchJobsResult> {
   const keywords = profile.searchKeywords.slice(0, 2);
 
+  const resumeCall: Promise<NormalizedJob[]> = preloadedResumeJobs
+    ? Promise.resolve(preloadedResumeJobs)
+    : callAlumnxJobsMcp("search_jobs_by_resume", {
+        resumeText: sanitizedResumeText.slice(0, 4500),
+        topN: 8,
+      }).then((res) => normalizeMcpJobs(res, "search_jobs_by_resume"));
+
   const calls: Promise<NormalizedJob[]>[] = [
-    callAlumnxJobsMcp("search_jobs_by_resume", {
-      resumeText: sanitizedResumeText.slice(0, 4500),
-      topN: 8,
-    }).then((res) => normalizeMcpJobs(res, "search_jobs_by_resume")),
+    resumeCall,
     ...keywords.map((keyword) =>
       callAlumnxJobsMcp("search_jobs_by_keyword", {
         keyword,

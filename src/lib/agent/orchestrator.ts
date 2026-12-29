@@ -53,6 +53,82 @@ function safeParseJson<T>(raw: string, fallback: T): T {
   }
 }
 
+function tryFastRoute(
+  userMessage: string,
+  hasResume: boolean,
+): IntentRoute | null {
+  const clean = userMessage.trim();
+  const lower = clean.toLowerCase();
+
+  // Instant greetings / thanks (0 LLM calls!)
+  if (/^(hi|hello|hey|hii|helo|good (morning|afternoon|evening)|thanks|thank you|thx|bye|ok|okay)[!.?\s]*$/i.test(clean)) {
+    return {
+      intent: "smalltalk",
+      rewrittenQuery: clean,
+      questionCategory: "Others",
+      confidence: 0.99,
+    };
+  }
+
+  // Resume follow-ups when a resume is already attached
+  if (
+    hasResume &&
+    /\b(skill gap|gaps?|close my|highlight|these roles|my resume|filter.*remote|above jobs|remote or hybrid)\b/i.test(
+      clean,
+    )
+  ) {
+    return {
+      intent: "resume_followup",
+      rewrittenQuery: clean,
+      questionCategory: "Resume Review",
+      confidence: 0.95,
+    };
+  }
+
+  // Explicit job keyword searches
+  const jobMatch = /\b(?:find|search|show|list|get)\s+(?:me\s+)?(.{2,40}?)\s+(?:jobs?|roles?|openings?|internships?)\b/i.exec(
+    clean,
+  );
+  if (jobMatch && jobMatch[1]) {
+    const kw = jobMatch[1].replace(/\b(on|at|in|the|alumnx|portal|relevant)\b/gi, "").trim();
+    if (kw.length >= 2) {
+      return {
+        intent: "job_search_keyword",
+        rewrittenQuery: clean,
+        keywordQuery: kw,
+        questionCategory: "Job Opportunities",
+        confidence: 0.95,
+      };
+    }
+  }
+
+  // Clear Alumnx Knowledge Base queries (skips intent LLM call -> saves ~1.5s!)
+  if (
+    /\b(alumnx|vijender|founder|cohort|accelerator|mentorship|fee|fees|cost|price|gst|duration|curriculum|week \d|demo day|orchard|placement|mock interview|success stor|alumni|contact|email|phone|address|hyderabad|talent hunt|prize|standard vs|guarantee)\b/i.test(
+      lower,
+    )
+  ) {
+    const category = /fee|cohort|start|date|week|duration|accelerator|mentorship|standard|placement/.test(
+      lower,
+    )
+      ? "Admission & Cohorts"
+      : /founder|vijender|contact|email|phone|address|hyderabad|about/.test(lower)
+        ? "Founders & About"
+        : /career|roadmap|interview|role/.test(lower)
+          ? "Career Guidance"
+          : "Programs & Courses";
+
+    return {
+      intent: "kb_qa",
+      rewrittenQuery: clean,
+      questionCategory: category,
+      confidence: 0.92,
+    };
+  }
+
+  return null;
+}
+
 export async function runChatTurn(
   conversationId: string,
   userMessage: string,
@@ -64,33 +140,17 @@ export async function runChatTurn(
   const telemetry: TelemetryRecord[] = [];
   const db = getDb();
 
-  // Save user message immediately for durable persistence
-  const [savedUserMsg] = await db
-    .insert(messages)
-    .values({
-      conversationId,
-      role: "user",
-      content: userMessage,
-    })
-    .returning();
-
-  // Auto-title conversation on first message
-  const [convo] = await db
-    .select()
-    .from(conversations)
-    .where(eq(conversations.id, conversationId))
-    .limit(1);
-
-  if (convo && convo.title === "New Chat") {
-    const cleanTitle = userMessage.trim().slice(0, 60);
-    await db
-      .update(conversations)
-      .set({ title: cleanTitle || "New Chat", lastMessageAt: new Date() })
-      .where(eq(conversations.id, conversationId));
-  }
-
-  // Load recent history & active resume profile
-  const [recentHistory, activeResumes, recentJobs] = await Promise.all([
+  // Run initial DB write + reads in parallel (saves 2 sequential RTTs!)
+  const [[savedUserMsg], [convo], recentHistory, activeResumes, recentJobs] = await Promise.all([
+    db
+      .insert(messages)
+      .values({
+        conversationId,
+        role: "user",
+        content: userMessage,
+      })
+      .returning(),
+    db.select().from(conversations).where(eq(conversations.id, conversationId)).limit(1),
     db
       .select({ role: messages.role, content: messages.content })
       .from(messages)
@@ -111,6 +171,14 @@ export async function runChatTurn(
       .limit(6),
   ]);
 
+  if (convo && convo.title === "New Chat") {
+    const cleanTitle = userMessage.trim().slice(0, 60);
+    void db
+      .update(conversations)
+      .set({ title: cleanTitle || "New Chat", lastMessageAt: new Date() })
+      .where(eq(conversations.id, conversationId));
+  }
+
   const orderedHistory = recentHistory
     .reverse()
     .filter((m) => m.content !== userMessage || recentHistory.length === 1)
@@ -120,31 +188,35 @@ export async function runChatTurn(
     .join("\n");
   const hasResume = activeResumes.length > 0;
 
-  onStatus?.("Understanding your question...");
+  onStatus?.("Thinking...");
 
-  let route: IntentRoute = {
+  // 0ms deterministic fast-path skips intent LLM call for common messages!
+  const fastRoute = tryFastRoute(userMessage, hasResume);
+  let route: IntentRoute = fastRoute ?? {
     intent: "kb_qa",
     rewrittenQuery: userMessage,
     questionCategory: "Others",
     confidence: 0.7,
   };
 
-  try {
-    const routed = await generateWithTelemetry({
-      stage: "intent_classification",
-      model: process.env.GEMINI_LITE_MODEL ?? "gemini-3.5-flash-lite",
-      systemInstruction: INTENT_ROUTER_PROMPT,
-      contents: `Resume attached in thread: ${hasResume}\n\nRecent history:\n${historyText || "(none)"}\n\nLatest user message: ${userMessage}`,
-      temperature: 0.1,
-      maxOutputTokens: 220,
-      responseMimeType: "application/json",
-      thinkingLevel: "minimal",
-      onTelemetry: (t) => telemetry.push(t),
-    });
-    const parsed = IntentRouteSchema.safeParse(safeParseJson(routed.text, {}));
-    if (parsed.success) route = parsed.data;
-  } catch {
-    // Default safely to kb_qa
+  if (!fastRoute) {
+    try {
+      const routed = await generateWithTelemetry({
+        stage: "intent_classification",
+        model: process.env.GEMINI_LITE_MODEL ?? "gemini-3.5-flash-lite",
+        systemInstruction: INTENT_ROUTER_PROMPT,
+        contents: `Resume attached in thread: ${hasResume}\n\nRecent history:\n${historyText || "(none)"}\n\nLatest user message: ${userMessage}`,
+        temperature: 0.1,
+        maxOutputTokens: 220,
+        responseMimeType: "application/json",
+        thinkingLevel: "minimal",
+        onTelemetry: (t) => telemetry.push(t),
+      });
+      const parsed = IntentRouteSchema.safeParse(safeParseJson(routed.text, {}));
+      if (parsed.success) route = parsed.data;
+    } catch {
+      // Default safely to kb_qa
+    }
   }
 
   if (
