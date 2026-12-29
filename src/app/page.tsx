@@ -47,8 +47,12 @@ export default function HomePage() {
             <MessageSquare className="h-6 w-6 text-whatsapp-header" />
             <h2 className="mt-3 font-semibold text-slate-900">Scope 1: KB Chat &amp; Cost</h2>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-              Hybrid RAG (`pgvector` + FTS + RRF), strict abstention on missing facts,
-              persistent cross-session memory, and query + conversation cost breakdowns.
+              Hybrid RAG (
+              <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs text-slate-800">
+                pgvector
+              </code>{" "}
+              + FTS + RRF), strict abstention on missing facts, persistent cross-session
+              memory, and query + conversation cost breakdowns.
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -56,7 +60,11 @@ export default function HomePage() {
             <h2 className="mt-3 font-semibold text-slate-900">Scope 2: Resume &amp; Jobs</h2>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
               In-chat PDF/DOCX uploads, magic-byte &amp; injection hardening, read-only MCP
-              allowlist (`post_job` blocked), hybrid re-ranking, and verified portal links.
+              allowlist (
+              <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs text-slate-800">
+                post_job
+              </code>{" "}
+              blocked), hybrid re-ranking, and verified portal links.
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">

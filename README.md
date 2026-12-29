@@ -137,4 +137,24 @@ npm run build       # Production build verification
 
 ---
 
+## Live Demo & Deliverables
+
+- **Deployed App URL:** https://alumnx-pulse-ai.vercel.app
+- **Health Check (boolean flags only):** https://alumnx-pulse-ai.vercel.app/api/health
+- **GitHub Repository:** https://github.com/shivam-js/Alumnx-Pulse-AI
+- **Test Login:** Reviewer credentials provided in the official submission form *(never committed in public repo)*
+- **Explanation Video (2–3 min):** `<TBD — record using DEMO-VIDEO-SCRIPT.md>`
 - **License:** MIT
+
+---
+
+## Verified Live Evaluation Summary
+
+| Metric | Measured Result |
+| --- | --- |
+| **KB Ingestion (`alumnx-kb.md`)** | `34` chunks / `24` unique sections (`pgvector` HNSW + GIN FTS) · **`$0.0012`** total |
+| **Golden KB Factual Accuracy** | **`21/21` (`100%`)** on completed queries *(full notes in [EVALUATION.md](./EVALUATION.md))* |
+| **Out-of-Scope Abstention Rate** | **`5/5` (`100%`)** — zero hallucinations on ungrounded prompts |
+| **Avg Cost per KB Query** | **`< $0.001`** (`$0.0239` across 24 eval queries) |
+| **Live MCP Security Check** | `post_job` confirmed exposed by server & **stripped/blocked by allowlist** |
+| **Unit & Security Test Suite** | **`28/28` tests passing** (`Vitest`) · `0` TypeScript/ESLint errors |
