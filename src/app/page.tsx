@@ -68,7 +68,7 @@ export default function HomePage() {
       </header>
 
       {/* Hero Section */}
-      <section className="mx-auto max-w-6xl px-4 pb-12 pt-12 sm:px-6 sm:pt-16">
+      <section className="mx-auto max-w-6xl px-4 pb-8 pt-10 sm:px-6 sm:pb-10 sm:pt-16">
         <div className="max-w-3xl">
           <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800/70">
             <ShieldCheck className="h-3.5 w-3.5" />
@@ -234,33 +234,51 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Footer Trust Line */}
-        <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-6 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-          <p className="flex items-center gap-1.5">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-            Built exclusively for the Alumnx AI Labs AI FDE Talent Hunt (Dec 2026 – Jan 2027)
-          </p>
-          <div className="flex items-center gap-4">
-            <a
-              href="https://github.com/shivam-js/Alumnx-Pulse-AI"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium hover:text-slate-900 hover:underline dark:hover:text-white"
-            >
-              GitHub Repo
-            </a>
-            <Link
-              href="/chat"
-              className="font-medium hover:text-slate-900 hover:underline dark:hover:text-white"
-            >
-              Chat
-            </Link>
-            <Link
-              href="/dashboard"
-              className="font-medium hover:text-slate-900 hover:underline dark:hover:text-white"
-            >
-              Dashboard
-            </Link>
+        {/* Footer */}
+        <footer className="mt-10 border-t border-slate-200/80 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 dark:border-slate-800/80">
+          <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:justify-between sm:text-left">
+            <div className="flex flex-col items-center gap-1 sm:flex-row sm:gap-2.5">
+              <div className="flex items-center gap-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-whatsapp-header text-xs font-bold text-white">
+                  A
+                </span>
+                <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Alumnx Pulse
+                </span>
+              </div>
+              <span className="hidden text-slate-300 dark:text-slate-700 sm:inline">·</span>
+              <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                <span>AI FDE Talent Hunt · Dec 2026 – Jan 2027</span>
+              </p>
+            </div>
+
+            <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium text-slate-600 dark:text-slate-400">
+              <a
+                href="https://github.com/shivam-js/Alumnx-Pulse-AI"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="transition hover:text-slate-900 dark:hover:text-white"
+              >
+                GitHub
+              </a>
+              <Link href="/chat" className="transition hover:text-slate-900 dark:hover:text-white">
+                Chat
+              </Link>
+              <Link
+                href="/dashboard"
+                className="transition hover:text-slate-900 dark:hover:text-white"
+              >
+                Dashboard
+              </Link>
+              <Link
+                href="/api/health"
+                target="_blank"
+                className="transition hover:text-emerald-600 dark:hover:text-emerald-400"
+              >
+                Status
+              </Link>
+            </nav>
           </div>
         </footer>
       </section>
