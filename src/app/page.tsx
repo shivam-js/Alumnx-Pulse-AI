@@ -51,12 +51,6 @@ export default function HomePage() {
               System Operational
             </Link>
             <Link
-              href="/dashboard"
-              className="hidden rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:text-slate-900 dark:text-slate-300 dark:hover:text-white sm:inline-flex"
-            >
-              Dashboard
-            </Link>
-            <Link
               href="/login"
               className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
             >

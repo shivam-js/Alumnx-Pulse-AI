@@ -267,8 +267,7 @@ export const MessageItem = memo(function MessageItem({
                     { key: "NOT_HAPPY", label: "Not happy", Icon: Frown },
                   ] as const
                 ).map(({ key, label, Icon }) => {
-                  const active = feedback?.sentiment === key;
-                  const isHuman = feedback?.source === "HUMAN_PROVIDED";
+                  const active = feedback?.source === "HUMAN_PROVIDED" && feedback?.sentiment === key;
                   return (
                     <button
                       key={key}
@@ -276,11 +275,9 @@ export const MessageItem = memo(function MessageItem({
                       onClick={() => onFeedback(msg.id, key)}
                       className={cn(
                         "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition active:scale-95",
-                        active && isHuman
+                        active
                           ? "bg-emerald-100 text-emerald-800 ring-1 ring-emerald-300 dark:bg-emerald-900/70 dark:text-emerald-200 dark:ring-emerald-700"
-                          : active
-                            ? "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200 dark:bg-indigo-950/70 dark:text-indigo-300 dark:ring-indigo-700"
-                            : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-whatsapp-nightSidebar dark:text-slate-300 dark:hover:bg-slate-700",
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-whatsapp-nightSidebar dark:text-slate-300 dark:hover:bg-slate-700",
                       )}
                     >
                       <Icon className="h-3 w-3" />
@@ -288,11 +285,6 @@ export const MessageItem = memo(function MessageItem({
                     </button>
                   );
                 })}
-                {feedback && (
-                  <span className="ml-1 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
-                    {feedback.source === "HUMAN_PROVIDED" ? "Human" : "AI Eval"}
-                  </span>
-                )}
               </div>
 
               {usage.length > 0 && (

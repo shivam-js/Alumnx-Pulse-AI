@@ -173,7 +173,7 @@ export async function runChatTurn(
 
   if (convo && convo.title === "New Chat") {
     const cleanTitle = userMessage.trim().slice(0, 60);
-    void db
+    await db
       .update(conversations)
       .set({ title: cleanTitle || "New Chat", lastMessageAt: new Date() })
       .where(eq(conversations.id, conversationId));

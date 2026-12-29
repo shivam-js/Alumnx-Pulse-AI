@@ -325,6 +325,16 @@ export function ChatWorkspace({
 
     try {
       const convoId = await ensureConversation();
+      // Optimistically auto-title a "New Chat" in the sidebar immediately!
+      const autoTitle = text.slice(0, 60);
+      setConversations((prev) =>
+        prev.map((c) => (c.id === convoId && c.title === "New Chat" ? { ...c, title: autoTitle } : c)),
+      );
+      setActiveConvo((prev) =>
+        prev && prev.id === convoId && prev.title === "New Chat"
+          ? { ...prev, title: autoTitle }
+          : prev,
+      );
       const optimisticId = `temp-${Date.now()}`;
       setMessages((prev) => [
         ...prev,
