@@ -1,0 +1,45 @@
+flowchart TB
+    subgraph Client["Frontend — Next.js App Router (React 19 + Tailwind)"]
+        CHAT["WhatsApp-Style Chat UI<br/>(Sidebar · Bubbles · Document Card · Job Cards · Feedback · Token Pill)"]
+        DASH["Analytics Dashboard<br/>(KPIs · Categories · Sentiment · Human vs AI · Cost Trends · Drill-Down)"]
+    end
+
+    subgraph Server["Backend — Next.js Route Handlers (Node Runtime)"]
+        AUTH["Auth & Session Guard<br/>(HttpOnly JWT + Rate Limiter)"]
+        CHAT_API["POST /api/chat/stream (SSE)"]
+        RESUME_API["POST /api/resumes/upload"]
+        FEEDBACK_API["POST /api/feedback"]
+        ANALYTICS_API["GET /api/analytics/*"]
+        ORCH["Agent Orchestrator<br/>(State Machine + Telemetry Collector)"]
+    end
+
+    subgraph Tools["Agent Capabilities & Guardrails"]
+        ROUTER["Intent Router & Query Rewriter<br/>(gemini-3.5-flash-lite)"]
+        RAG["Hybrid KB Retriever<br/>(pgvector Cosine + Postgres FTS + RRF)"]
+        PARSER["Resume Validator & Extractor<br/>(Magic Bytes · unpdf/mammoth · Zod Schema)"]
+        MCP["Alumnx Jobs MCP Client<br/>READ-ONLY Allowlist<br/>(BLOCKS post_job!)"]
+        RERANK["Hybrid Job Filter & Re-Ranker<br/>(Deterministic Score + gemini-3.8-flash)"]
+        EVAL["Async Category & Sentiment Evaluator<br/>(gemini-3.5-flash-lite)"]
+        COST["Stage-Wise Cost Meter<br/>(Effective-Dated Pricing Registry)"]
+    end
+
+    subgraph External["External Services & Storage"]
+        GEMINI["Google Gemini API<br/>(@google/genai SDK)"]
+        JOBS["Alumnx Jobs MCP Server<br/>(env: ALUMNX_MCP_URL)"]
+        PG[("Supabase PostgreSQL<br/>+ pgvector HNSW + FTS")]
+    end
+
+    CHAT --> AUTH
+    DASH --> AUTH
+    AUTH --> CHAT_API & RESUME_API & FEEDBACK_API & ANALYTICS_API
+    CHAT_API --> ORCH
+    RESUME_API --> PARSER --> ORCH
+    ORCH --> ROUTER --> GEMINI
+    ORCH --> RAG --> PG
+    ORCH --> MCP --> JOBS
+    ORCH --> RERANK --> GEMINI
+    ORCH --> COST --> PG
+    ORCH -.->|post-response async| EVAL --> GEMINI
+    EVAL --> PG
+    FEEDBACK_API --> PG
+    ANALYTICS_API --> PG
