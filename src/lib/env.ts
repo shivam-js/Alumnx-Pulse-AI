@@ -1,11 +1,35 @@
 import { z } from "zod";
 
+export const OFFICIAL_GATEWAY_BASE_URL =
+  "https://fde-talent-hunt-geminikeys.onrender.com";
+
+export type GeminiProviderMode = "gateway" | "standard";
+
+const httpsUrlSchema = z
+  .string()
+  .url("GEMINI_API_BASE_URL must be a valid URL")
+  .refine((val) => val.startsWith("https://"), "GEMINI_API_BASE_URL must use HTTPS");
+
 const serverEnvSchema = z.object({
-  GEMINI_API_KEY: z.string().min(10, "GEMINI_API_KEY is required"),
-  GEMINI_PRIMARY_MODEL: z.string().default("gemini-3.1-flash-lite"),
-  GEMINI_LITE_MODEL: z.string().default("gemini-3.1-flash-lite"),
-  GEMINI_EMBEDDING_MODEL: z.string().default("gemini-embedding-001"),
-  GEMINI_THINKING_LEVEL: z.enum(["minimal", "low", "medium", "high"]).default("low"),
+  GEMINI_PROVIDER: z.enum(["gateway", "standard"]).optional(),
+  GEMINI_FDE_TALENT_HUNT_KEY: z.string().min(1).optional(),
+  GEMINI_API_BASE_URL: httpsUrlSchema.default(OFFICIAL_GATEWAY_BASE_URL),
+  // Optional: used ONLY when GEMINI_PROVIDER=standard is explicitly configured.
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  // Official organiser-recommended starting model.
+  GEMINI_PRIMARY_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
+  GEMINI_LITE_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
+  GEMINI_EMBEDDING_MODEL: z.string().min(1).default("gemini-embedding-001"),
+  // Comma-separated verified fallback model IDs (populated after compatibility testing).
+  GEMINI_FALLBACK_MODELS: z.string().optional(),
+  GEMINI_THINKING_LEVEL: z.enum(["minimal", "low", "medium", "high"]).default("minimal"),
+  // Official gateway safety limits (configurable for standard/future tiers).
+  GEMINI_MAX_RPM: z.coerce.number().int().positive().max(1000).default(30),
+  GEMINI_MAX_CONCURRENT: z.coerce.number().int().positive().max(20).default(3),
+  GEMINI_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(8192).default(4096),
+  GEMINI_MAX_REQUEST_BYTES: z.coerce.number().int().positive().max(10_000_000).default(200_000),
+  GEMINI_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().max(60000).default(15000),
+
   ALUMNX_MCP_URL: z
     .string()
     .url("ALUMNX_MCP_URL must be a valid URL")
@@ -27,6 +51,61 @@ const serverEnvSchema = z.object({
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
+export interface ResolvedGeminiConfig {
+  provider: GeminiProviderMode;
+  apiKey: string;
+  baseUrl?: string;
+}
+
+/**
+ * Resolves the active Gemini provider with STRICT key separation.
+ * - Never silently falls back from the talent-hunt gateway to GEMINI_API_KEY
+ *   or to the standard Google endpoint.
+ */
+export function resolveGeminiConfig(
+  rawEnv: Record<string, string | undefined> = process.env,
+): ResolvedGeminiConfig {
+  const provider: GeminiProviderMode =
+    rawEnv.GEMINI_PROVIDER === "standard" ? "standard" : "gateway";
+
+  if (provider === "gateway") {
+    const apiKey = rawEnv.GEMINI_FDE_TALENT_HUNT_KEY?.trim() ?? "";
+    const baseUrl = (rawEnv.GEMINI_API_BASE_URL?.trim() || OFFICIAL_GATEWAY_BASE_URL).replace(
+      /\/+$/,
+      "",
+    );
+
+    if (apiKey.length < 8) {
+      throw new Error(
+        "Gemini gateway configuration error: GEMINI_FDE_TALENT_HUNT_KEY is required when GEMINI_PROVIDER=gateway (refusing to fall back to GEMINI_API_KEY).",
+      );
+    }
+    const parsedUrl = httpsUrlSchema.safeParse(baseUrl);
+    if (!parsedUrl.success) {
+      throw new Error(
+        "Gemini gateway configuration error: GEMINI_API_BASE_URL must be a valid https:// URL.",
+      );
+    }
+
+    return {
+      provider: "gateway",
+      apiKey,
+      baseUrl: parsedUrl.data,
+    };
+  }
+
+  const standardKey = rawEnv.GEMINI_API_KEY?.trim() ?? "";
+  if (standardKey.length < 10) {
+    throw new Error(
+      "Gemini standard configuration error: GEMINI_API_KEY is required when GEMINI_PROVIDER=standard.",
+    );
+  }
+  return {
+    provider: "standard",
+    apiKey: standardKey,
+  };
+}
+
 let cachedEnv: ServerEnv | null = null;
 
 export function getServerEnv(): ServerEnv {
@@ -41,20 +120,39 @@ export function getServerEnv(): ServerEnv {
         `Invalid server environment configuration. Check keys: ${missingKeys.join(", ")}`,
       );
     }
+    // Validate active Gemini provider eagerly (throws without leaking secrets).
+    resolveGeminiConfig(process.env);
     cachedEnv = parsed.data;
   }
   return cachedEnv;
 }
 
-export function getHealthEnvFlags() {
+export function resetEnvCacheForTests(): void {
+  cachedEnv = null;
+}
+
+export function getHealthEnvFlags(
+  rawEnv: Record<string, string | undefined> = process.env,
+) {
+  const provider: GeminiProviderMode =
+    rawEnv.GEMINI_PROVIDER === "standard" ? "standard" : "gateway";
+  const baseUrl = rawEnv.GEMINI_API_BASE_URL?.trim() || OFFICIAL_GATEWAY_BASE_URL;
+  const geminiGatewayBaseConfigured = baseUrl.startsWith("https://");
+  const geminiConfigured =
+    provider === "gateway"
+      ? Boolean(rawEnv.GEMINI_FDE_TALENT_HUNT_KEY?.trim()) && geminiGatewayBaseConfigured
+      : Boolean(rawEnv.GEMINI_API_KEY?.trim());
+
   return {
-    geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    geminiProvider: provider,
+    geminiConfigured,
+    geminiGatewayBaseConfigured: provider === "gateway" ? geminiGatewayBaseConfigured : false,
     mcpConfigured: Boolean(
-      process.env.ALUMNX_MCP_URL && process.env.ALUMNX_MCP_URL.startsWith("https://"),
+      rawEnv.ALUMNX_MCP_URL && rawEnv.ALUMNX_MCP_URL.startsWith("https://"),
     ),
-    databaseConfigured: Boolean(process.env.DATABASE_URL),
+    databaseConfigured: Boolean(rawEnv.DATABASE_URL),
     sessionSecretConfigured: Boolean(
-      process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 32,
+      rawEnv.SESSION_SECRET && rawEnv.SESSION_SECRET.length >= 32,
     ),
   };
 }

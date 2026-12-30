@@ -11,11 +11,12 @@ export async function GET() {
     flags.databaseConfigured &&
     flags.sessionSecretConfigured;
 
-  // Boolean flags ONLY — never expose keys, MCP URLs, or connection strings.
+  // Boolean flags & provider mode ONLY — never expose keys, gateway URLs, MCP URLs, or connection strings.
   return NextResponse.json(
     {
       status: ready ? "ok" : "degraded",
       timestamp: new Date().toISOString(),
+      provider: flags.geminiProvider,
       checks: flags,
       mcpAllowlist: ["search_jobs_by_keyword", "search_jobs_by_resume"],
     },

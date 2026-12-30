@@ -203,7 +203,7 @@ export async function runChatTurn(
     try {
       const routed = await generateWithTelemetry({
         stage: "intent_classification",
-        model: process.env.GEMINI_LITE_MODEL ?? "gemini-3.1-flash-lite",
+        model: process.env.GEMINI_LITE_MODEL || undefined,
         systemInstruction: INTENT_ROUTER_PROMPT,
         contents: `Resume attached in thread: ${hasResume}\n\nRecent history:\n${historyText || "(none)"}\n\nLatest user message: ${userMessage}`,
         temperature: 0.1,

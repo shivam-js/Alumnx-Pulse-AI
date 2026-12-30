@@ -8,7 +8,7 @@ This project is evaluated under strict security, cost, and safety rules (**10 po
 
 | Rule from Participant Guide | Enforcement Mechanism | Verification |
 | --- | --- | --- |
-| **Keep `GEMINI_API_KEY` and `ALUMNX_MCP_URL` in env vars only** | Loaded exclusively in `src/lib/env.ts` (server-only import, validated by Zod, never prefixed with `NEXT_PUBLIC_`). | CI `gitleaks` scan + grep check + manual video review |
+| **Keep `GEMINI_FDE_TALENT_HUNT_KEY`, `GEMINI_API_KEY`, and `ALUMNX_MCP_URL` in env vars only** | Loaded exclusively in `src/lib/env.ts` (server-only import, validated by Zod, never prefixed with `NEXT_PUBLIC_`). Explicit `GEMINI_PROVIDER` (`"gateway"` vs `"standard"`) prevents accidental fallback from the official Alumnx gateway (`https://fde-talent-hunt-geminikeys.onrender.com`) to the standard Google endpoint. | CI secret scan + `tests/gemini-gateway-config.test.ts` + manual video review |
 | **Never call `post_job` on Alumnx Jobs MCP** | Hard allowlist in `src/lib/mcp/client.ts`: `ALLOWED_TOOLS = new Set(["search_jobs_by_keyword", "search_jobs_by_resume"])`. Any other tool name throws `ForbiddenMcpToolError` immediately before any network call. | Automated Vitest unit test asserting `post_job` throws & makes zero HTTP calls |
 | **Test only with own or synthetic resumes** | `data/sample-resumes/` contains only fabricated synthetic personas (e.g., *Aarav Sharma — Junior AI Engineer, synthetic*). Real third-party resumes are strictly prohibited. | Pre-commit checklist |
 | **No secrets in Demo Video / screenshots** | Never show `.env.local`, Vercel env values, MCP URL popups, or raw server URL logs during screen recording. | Pre-upload frame scrub |

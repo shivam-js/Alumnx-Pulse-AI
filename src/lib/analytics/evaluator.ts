@@ -62,7 +62,7 @@ export async function persistUsageEvents(
 
 /**
  * Post-response AI-based sentiment evaluation + question categorization.
- * Runs on GEMINI_LITE_MODEL (default gemini-3.1-flash-lite, minimal thinking) and strictly writes source='AI_EVALUATED'.
+ * Runs on GEMINI_LITE_MODEL (default gemini-3.5-flash-lite, minimal thinking) and strictly writes source='AI_EVALUATED'.
  * NEVER overwrites explicit HUMAN_PROVIDED feedback!
  */
 export async function evaluateConversationSentimentAsync(
@@ -87,7 +87,7 @@ export async function evaluateConversationSentimentAsync(
     const telemetryRecords: TelemetryRecord[] = [];
     const { text } = await generateWithTelemetry({
       stage: "sentiment_eval",
-      model: process.env.GEMINI_LITE_MODEL ?? "gemini-3.1-flash-lite",
+      model: process.env.GEMINI_LITE_MODEL || undefined,
       systemInstruction: SENTIMENT_EVAL_PROMPT,
       contents: transcript,
       temperature: 0.1,
