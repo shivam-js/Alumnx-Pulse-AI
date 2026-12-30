@@ -55,3 +55,4 @@
 - **Tools invoked (logged by exact name):** `search_jobs_by_resume` + `search_jobs_by_keyword` (**`post_job` blocked: `true`**).
 - **Zero fallbacks triggered** during the 66-request evaluation (`100%` served by `gemini-3.5-flash-lite`).
 - **Estimated paid-tier eval cost (`$0.017138` KB + `$0.011058` Jobs = `$0.028196`) vs actual gateway `/v1/usage` (`$0.031212` incl. earlier matrix/embedding/RAG tests)** — clearly tracked as **two distinct concepts**: estimated paid-tier unit economics vs actual organiser-credit consumption.
+- **Post-deploy live production smoke test (`docs/PRODUCTION-SMOKE-REPORT.md`):** Added `+10` gateway requests (`$0.004975`), bringing live gateway total to **`$0.036187` spent / `$0.513813` remaining (`76` requests)**.

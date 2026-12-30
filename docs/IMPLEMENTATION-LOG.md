@@ -77,3 +77,14 @@ Tracking every phase of the Alumnx Pulse AI Master Execution Roadmap after recei
 - **Gateway `/v1/usage` balance:** `$0.031212` spent / **`$0.518788` remaining** out of `$0.55` budget (`94.3%` remaining across `66` requests).
 - **Docs updated:** `docs/AGENT-EVALUATION-REPORT.md`, `EVALUATION.md`, `README.md`, `src/app/page.tsx` (`46/46`).
 - **Pending owner step (Phase 11 — Production Deploy):** Add `GEMINI_PROVIDER=gateway`, `GEMINI_FDE_TALENT_HUNT_KEY`, `GEMINI_API_BASE_URL`, `GEMINI_PRIMARY_MODEL=gemini-3.5-flash-lite`, `GEMINI_LITE_MODEL=gemini-3.5-flash-lite`, and `GEMINI_FALLBACK_MODELS=gemini-3.1-flash-lite,gemini-3.6-flash,gemini-4-hydrogen` in Vercel Production env vars & redeploy.
+
+---
+
+## Phase 11 — Production End-to-End Smoke Verification
+- **Date:** 2026-12-30, `15:15:38Z` – `15:16:04Z`
+- **Status:** Complete (all production checks PASS)
+- **Live `/api/health`:** `HTTP 200`, `"status": "ok"`, `"provider": "gateway"`, all 6 checks `true`.
+- **Workflows verified live:** Login/session (`HttpOnly`), grounded KB turn (`5` citations), abstention turn (`abstained: true`), `search_jobs_by_keyword` (`6` cards), synthetic PDF upload + `search_jobs_by_resume` (`11` skills, `20 -> 17 -> 6` cards) + delete (`200`), analytics API (`200`), leak scan (`11` JS chunks + all APIs/HTML = `0` hits), temp conversation cleanup (`200`, `leftover_smoke_convos: 0`), DB intact (`34/34` `kb_chunks`, all 4 indexes live).
+- **Gateway delta (`GET /v1/usage`):** `66 -> 76` requests (`+10`), `$0.031212 -> $0.036187` (`+$0.004975`), **`$0.513813` remaining (`93.4%`)**.
+- **Minor observation:** `feedbackSources` was `[]` immediately after the smoke turns (non-blocking; no code change made).
+- **Report:** `docs/PRODUCTION-SMOKE-REPORT.md`.
