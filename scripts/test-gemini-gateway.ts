@@ -7,7 +7,7 @@
  *   node --env-file=.env.local --import tsx scripts/test-gemini-gateway.ts --embeddings
  *   node --env-file=.env.local --import tsx scripts/test-gemini-gateway.ts --all
  */
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { resolveGeminiConfig } from "../src/lib/env";
 import { redactSensitiveText } from "../src/lib/logger";
 
@@ -212,16 +212,83 @@ async function testEmbeddings(client: GoogleGenAI) {
   }
 }
 
+async function testThinkingModels(client: GoogleGenAI) {
+  console.log("\n=== Thinking-Model JSON Retest (explicit thinkingLevel + safe budget) ===");
+  const targets = [
+    { model: "gemini-3.6-flash", thinkingLevel: ThinkingLevel.MINIMAL, maxOutputTokens: 512 },
+    { model: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.LOW, maxOutputTokens: 768 },
+  ] as const;
+
+  for (const target of targets) {
+    const started = Date.now();
+    try {
+      const res = await client.models.generateContent({
+        model: target.model,
+        contents: 'Return JSON for 2+2 and repeat keyword "OK".',
+        config: {
+          systemInstruction:
+            'Strict JSON mode. Respond ONLY with {"sum":4,"keyword":"OK"}. No prose.',
+          temperature: 0,
+          maxOutputTokens: target.maxOutputTokens,
+          responseMimeType: "application/json",
+          thinkingConfig: { thinkingLevel: target.thinkingLevel },
+        },
+      });
+      const latencyMs = Date.now() - started;
+      const raw = (res.text ?? "").trim();
+      let jsonOk = false;
+      try {
+        const parsed = JSON.parse(raw) as { sum?: number; keyword?: string };
+        jsonOk = parsed.sum === 4 && parsed.keyword === "OK";
+      } catch {
+        jsonOk = false;
+      }
+      console.log(
+        JSON.stringify({
+          model: target.model,
+          thinkingLevel: target.thinkingLevel,
+          maxOutputTokens: target.maxOutputTokens,
+          status: jsonOk ? "PASS" : "PARTIAL",
+          jsonAndSysInst: jsonOk,
+          latencyMs,
+          raw: raw.slice(0, 120),
+          usage: {
+            input: res.usageMetadata?.promptTokenCount ?? null,
+            output: res.usageMetadata?.candidatesTokenCount ?? null,
+            thinking:
+              (res.usageMetadata as { thoughtsTokenCount?: number } | undefined)
+                ?.thoughtsTokenCount ?? null,
+          },
+        }),
+      );
+    } catch (err) {
+      console.log(
+        JSON.stringify({
+          model: target.model,
+          status: "FAIL",
+          latencyMs: Date.now() - started,
+          httpStatus: (err as { status?: number } | undefined)?.status ?? null,
+          error: err instanceof Error ? redactSensitiveText(err.message.slice(0, 240)) : "unknown",
+        }),
+      );
+    }
+    await new Promise((r) => setTimeout(r, 800));
+  }
+}
+
 async function main() {
   const args = new Set(process.argv.slice(2));
   const runAll = args.has("--all");
   const { client } = makeClient();
 
-  if (runAll || (!args.has("--matrix") && !args.has("--embeddings"))) {
+  if (runAll || (!args.has("--matrix") && !args.has("--embeddings") && !args.has("--thinking-retest"))) {
     await testConnectivity(client, "gemini-3.5-flash-lite");
   }
   if (runAll || args.has("--matrix")) {
     await testModelMatrix(client);
+  }
+  if (args.has("--thinking-retest")) {
+    await testThinkingModels(client);
   }
   if (runAll || args.has("--embeddings")) {
     await testEmbeddings(client);

@@ -18,7 +18,7 @@ const BENCHMARKS = [
   { value: "100%", label: "KB Fact Accuracy", sub: "21/21 verified evals" },
   { value: "100%", label: "Hallucination Abstention", sub: "5/5 out-of-scope traps" },
   { value: "<$0.001", label: "Avg Cost / Query", sub: "Effective-dated metering" },
-  { value: "30/30", label: "Tests Passing", sub: "post_job hard-blocked" },
+  { value: "46/46", label: "Tests Passing", sub: "post_job hard-blocked" },
 ];
 
 export default function HomePage() {

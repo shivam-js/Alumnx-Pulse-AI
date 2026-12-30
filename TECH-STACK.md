@@ -30,9 +30,19 @@
 
 ---
 
-## 2. Gemini Model Routing Strategy (Cost & Quality Optimized)
+## 2. Gemini Model Routing Strategy (Official Gateway — Verified 30 Dec 2026)
 
-Following our live latency probe and cost review, **every generation stage defaults to `gemini-3.1-flash-lite`** (`$0.25 / $0.025 / $1.50` per 1M tokens) via `GEMINI_PRIMARY_MODEL` and `GEMINI_LITE_MODEL`. Only embeddings use a dedicated embedding model:
+All generation & embedding calls route through the single shared `@google/genai` client in `src/lib/ai/client.ts` configured with **`GEMINI_PROVIDER=gateway`** and **`httpOptions.baseUrl: "https://fde-talent-hunt-geminikeys.onrender.com"`** (never silently falling back to the standard Google endpoint).
+
+Active verified chain (see [`docs/GEMINI-COMPATIBILITY-REPORT.md`](./docs/GEMINI-COMPATIBILITY-REPORT.md)):
+- **Primary (all generation stages, official starting model):** **`gemini-3.5-flash-lite`** (`1,186 ms` connectivity, `1,343 ms` JSON+sysInst, `$0.30 / $2.50` per 1M)
+- **Fallback 1:** **`gemini-3.1-flash-lite`** (`2,242 ms`, `$0.25 / $1.50` per 1M — lowest cost)
+- **Fallback 2:** **`gemini-3.6-flash`** (`1,582 ms` with `thinkingLevel: "minimal"`, `$1.50 / $7.50` per 1M)
+- **Fallback 3:** **`gemini-4-hydrogen`** (`2,554 ms` with `thinkingLevel: "low"`, `$1.50 / $7.50` per 1M)
+- **Embeddings:** **`gemini-embedding-001`** (`768`-dim, `674–785 ms`, `$0.15 / 1M` input)
+- **Gateway Safeguards:** `30 RPM` / `3` concurrent limiter, `200 KB` max request size, `4,096` max output tokens (incl. thinking), strict error classification (`auth` stops immediately; `model_unsupported` marks unavailable).
+
+*(Note: Prior to receiving the talent-hunt key, our Dec 30 architecture revision proposed `gemini-3.1-flash-lite` as primary for lowest cost; per organiser instructions, live runtime starts on `gemini-3.5-flash-lite` with `gemini-3.1-flash-lite` armed as Fallback 1 — switchable via `GEMINI_PRIMARY_MODEL` env var with zero code change.)*
 
 | Pipeline Stage | Model ID | Thinking Level | Why |
 | --- | --- | --- | --- |

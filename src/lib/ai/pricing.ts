@@ -51,6 +51,16 @@ export const DEFAULT_MODEL_PRICING: readonly PricingRate[] = [
     note: "Standard pricing effective January 1, 2027",
   },
   {
+    modelId: "gemini-3.6-flash",
+    effectiveFrom: "2026-01-01",
+    effectiveTo: null,
+    inputPerM: 1.5,
+    cachedInputPerM: 0.15,
+    outputPerM: 7.5,
+    tier: "standard",
+    note: "Verified gateway Fallback 2 (requires thinkingLevel: minimal on low token caps)",
+  },
+  {
     modelId: "gemini-4-hydrogen",
     effectiveFrom: "2026-01-01",
     effectiveTo: null,

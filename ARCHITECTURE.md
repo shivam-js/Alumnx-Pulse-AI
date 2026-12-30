@@ -1,5 +1,8 @@
 # ARCHITECTURE.md — Alumnx Pulse
 
+> **Post-approval gateway update (30 Dec 2026):** All live Gemini calls now route through the **official Alumnx Talent Hunt gateway** (`GEMINI_PROVIDER=gateway`, `GEMINI_API_BASE_URL=https://fde-talent-hunt-geminikeys.onrender.com`, `GEMINI_FDE_TALENT_HUNT_KEY`, **zero silent fallback** to standard Google endpoint). Active primary model is **`gemini-3.5-flash-lite`** (official starting model) with verified fallback chain **`gemini-3.1-flash-lite → gemini-3.6-flash → gemini-4-hydrogen`** and **`gemini-embedding-001` (`768`-dim)**.  
+> See live verified evidence in [`docs/GEMINI-COMPATIBILITY-REPORT.md`](./docs/GEMINI-COMPATIBILITY-REPORT.md), [`docs/AGENT-TOOLS-INVENTORY.md`](./docs/AGENT-TOOLS-INVENTORY.md), [`docs/RAG-VERIFICATION-REPORT.md`](./docs/RAG-VERIFICATION-REPORT.md), and [`docs/AGENT-EVALUATION-REPORT.md`](./docs/AGENT-EVALUATION-REPORT.md).
+
 This document contains the complete system architecture, flowchart-style agent pipeline, **explicit answers to all three agent pillars (LLM, System Prompt, Tools)**, chunking strategy, vector database justification, and real measured USD/INR unit costs.
 
 ---

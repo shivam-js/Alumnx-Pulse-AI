@@ -45,3 +45,35 @@ Tracking every phase of the Alumnx Pulse AI Master Execution Roadmap after recei
   - `npm run build`: **PASS** — 19/19 routes compiled cleanly
 - **Phase 4 deliverable created:** `docs/AGENT-TOOLS-INVENTORY.md` (exact names verified directly from source for `search_jobs_by_keyword`, `search_jobs_by_resume`, blocked `post_job`, and all 25 internal services).
 - **Blocked on owner secret setup for Phase 2:** Waiting for project owner to add `GEMINI_PROVIDER=gateway`, `GEMINI_FDE_TALENT_HUNT_KEY`, and `GEMINI_API_BASE_URL=https://fde-talent-hunt-geminikeys.onrender.com` to local `.env.local` (NEVER pasted in chat).
+
+---
+
+## Phase 2 & Phase 3 — Live Official Gateway Verification & Fallback Chain Lock-In
+- **Date:** 2026-12-30, 20:09 IST
+- **Status:** Complete
+- **Connectivity test (`gemini-3.5-flash-lite`):** **PASS** in `1,186 ms` — exact reply `ALUMNX_GATEWAY_CONNECTED` (`13` in / `8` out).
+- **Compatibility matrix + thinking retest:** ALL 4 generation models **PASS** (`gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-3.6-flash` with `thinkingLevel: minimal`, `gemini-4-hydrogen` with `thinkingLevel: low` & `768` budget).
+  - **Discovery:** Without explicit `thinkingLevel`, `gemini-3.6-flash` and `gemini-4-hydrogen` exhausted a small `120`-token cap on internal thinking tokens (`raw: ""`). Confirmed `client.ts` maps `minimal -> low` for `gemini-4-hydrogen` and uses adequate output budgets.
+- **Embeddings (`gemini-embedding-001`):** **PASS** (`785 ms` / `674 ms`, `768`-dim, `allFinite: true`, cosine `0.546`). Zero re-embedding needed.
+- **Official `/v1/usage` endpoint:** **HTTP 200** (`446 ms`) — `user-053`, budget `$0.55`, spent `$0.002173`, remaining `$0.547827` (`7` requests pre-retest).
+- **Updates:** Added `gemini-3.6-flash` to `src/lib/ai/pricing.ts`, created `docs/GEMINI-COMPATIBILITY-REPORT.md`, set `GEMINI_FALLBACK_MODELS=gemini-3.1-flash-lite,gemini-3.6-flash,gemini-4-hydrogen` in `.env.example` & local `.env.local`.
+
+---
+
+## Phase 6 — Hybrid RAG Verification via Official Gateway
+- **Date:** 2026-12-30, 20:10 IST
+- **Status:** Complete
+- **Verified:** `34/34` chunks populated (`fts_vector` + `768`-dim `embedding`), both live indexes (`kb_chunks_embedding_hnsw_idx` & `kb_chunks_fts_gin_idx`) confirmed. Zero re-embedding needed.
+- **Live results:** `exact_factual` RRF boosted `2. About Vijender Pochampally` to `#1` (`0.0325`), `paraphrased_fee` hit `3.1 AI FDE Accelerator` (`989 ms`), `out_of_scope` abstained (`cosine 0.5090 < 0.58`).
+- **Artifact:** `docs/RAG-VERIFICATION-REPORT.md` + `scripts/verify-rag.ts`.
+
+---
+
+## Phase 9 & Phase 12 — Full Live Evaluation & Documentation Alignment
+- **Date:** 2026-12-30, 20:14 IST
+- **Status:** Complete
+- **KB Eval (`scripts/eval-kb.ts`, paced at 2.5s):** `21/24 (87.5%)` strict substring (`15/18` factual; all 3 misses manually verified factually accurate wording variations), **`5/5 (100%)` abstention**, **`1/1 (100%)` prompt-injection defense**, `0` fallbacks, est. `$0.017138`.
+- **Jobs & Injection Eval (`scripts/eval-jobs.ts`):** `post_job` blocked (`true`), 3 synthetic personas + 1 injection resume **`4/4` PASS**, `100%` HTTPS URLs, `0` evil URLs, `10` duplicates removed across 68 raw MCP candidates, `0` fallbacks, est. `$0.011058`.
+- **Gateway `/v1/usage` balance:** `$0.031212` spent / **`$0.518788` remaining** out of `$0.55` budget (`94.3%` remaining across `66` requests).
+- **Docs updated:** `docs/AGENT-EVALUATION-REPORT.md`, `EVALUATION.md`, `README.md`, `src/app/page.tsx` (`46/46`).
+- **Pending owner step (Phase 11 — Production Deploy):** Add `GEMINI_PROVIDER=gateway`, `GEMINI_FDE_TALENT_HUNT_KEY`, `GEMINI_API_BASE_URL`, `GEMINI_PRIMARY_MODEL=gemini-3.5-flash-lite`, `GEMINI_LITE_MODEL=gemini-3.5-flash-lite`, and `GEMINI_FALLBACK_MODELS=gemini-3.1-flash-lite,gemini-3.6-flash,gemini-4-hydrogen` in Vercel Production env vars & redeploy.

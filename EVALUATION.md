@@ -103,3 +103,15 @@ Manually label **15 multi-turn sample conversations** covering:
   - Arguments: `{ keyword, topN }` and **`{ resumeText, topN }`** (camelCase!)
   - Response: **Formatted Markdown numbered lists** (added `parseMarkdownMcpJobs()` + unit test)
 - Confirmed real `https://alumnx.com/jobs/...` links returned cleanly for both keyword & synthetic resume queries.
+
+---
+
+## 6. Official Talent-Hunt Gateway Evaluation (Recorded 30 Dec 2026)
+
+Full reproducible reports:
+- **Gateway & Fallback Matrix:** [`docs/GEMINI-COMPATIBILITY-REPORT.md`](./docs/GEMINI-COMPATIBILITY-REPORT.md) (`4/4` generation models + `gemini-embedding-001` `768`-dim PASS)
+- **Hybrid RAG Verification:** [`docs/RAG-VERIFICATION-REPORT.md`](./docs/RAG-VERIFICATION-REPORT.md) (`34/34` chunks, HNSW + GIN live, RRF fusion verified, zero re-embedding)
+- **Full Agent Evaluation:** [`docs/AGENT-EVALUATION-REPORT.md`](./docs/AGENT-EVALUATION-REPORT.md)
+  - `eval-kb.ts` (official gateway, `gemini-3.5-flash-lite`, paced at 2.5s): **`21/24` strict substring (`15/18` factual; all 3 misses verified factually correct wording variations), `5/5` (`100%`) abstention, `1/1` (`100%`) prompt-injection defense**
+  - `eval-jobs.ts` (3 synthetic personas + 1 injection resume): **`post_job` blocked (`true`), `4/4` PASS, `100%` HTTPS verified URLs, `0` evil/fabricated URLs, `10` duplicates removed across 68 raw MCP candidates**
+  - Official `/v1/usage` balance after all tests: **`$0.031212` spent / `$0.518788` remaining** out of `$0.55` budget (`94.3%` left, `66` requests)
