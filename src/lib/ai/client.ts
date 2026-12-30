@@ -58,7 +58,7 @@ function sleep(ms: number): Promise<void> {
 }
 
 function buildFallbackChain(primary: string, lite: string): string[] {
-  const ordered = [primary, "gemini-4-hydrogen", lite];
+  const ordered = [primary, lite, "gemini-3.5-flash-lite", "gemini-4-hydrogen"];
   return Array.from(new Set(ordered.filter(Boolean)));
 }
 

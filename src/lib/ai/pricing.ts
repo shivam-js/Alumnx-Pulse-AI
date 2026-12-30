@@ -12,13 +12,24 @@ export interface PricingRate {
 /**
  * Effective-dated Gemini Developer API pricing (USD per 1M tokens).
  * Source verified Dec 2026:
- * - gemini-3.8-flash: intro rate thru 2026-12-31, standard rate starting 2027-01-01
+ * - gemini-3.1-flash-lite: $0.25 input / $0.025 cached / $1.50 output (most cost-efficient!)
  * - gemini-3.5-flash-lite: $0.30 input / $2.50 output
+ * - gemini-3.8-flash: intro rate thru 2026-12-31, standard rate starting 2027-01-01
  * - gemini-4-hydrogen: $1.50 input / $7.50 output
  * - gemini-embedding-001: $0.15 input
  * - gemini-embedding-2: $0.20 text input
  */
 export const DEFAULT_MODEL_PRICING: readonly PricingRate[] = [
+  {
+    modelId: "gemini-3.1-flash-lite",
+    effectiveFrom: "2026-01-01",
+    effectiveTo: null,
+    inputPerM: 0.25,
+    cachedInputPerM: 0.025,
+    outputPerM: 1.5,
+    tier: "standard",
+    note: "Primary cost-efficient model for all generation, routing, extraction, rerank & sentiment stages",
+  },
   {
     modelId: "gemini-3.8-flash",
     effectiveFrom: "2026-01-01",

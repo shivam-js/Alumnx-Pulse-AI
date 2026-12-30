@@ -2,6 +2,22 @@ import { describe, expect, it } from "vitest";
 import { calculateUsageCost, lookupModelPricing } from "@/lib/ai/pricing";
 
 describe("Effective-Dated Gemini Pricing & Cost Math", () => {
+  it("prices gemini-3.1-flash-lite accurately at $0.25/$1.50 per 1M tokens", () => {
+    const breakdown = calculateUsageCost(
+      "gemini-3.1-flash-lite",
+      {
+        inputTokens: 1_936,
+        outputTokens: 291,
+        thinkingTokens: 0,
+      },
+      new Date("2026-12-30T12:00:00Z"),
+    );
+
+    expect(breakdown.inputRatePerM).toBe(0.25);
+    expect(breakdown.outputRatePerM).toBe(1.5);
+    expect(breakdown.estimatedCostUsd).toBeCloseTo(0.0009205, 6);
+  });
+
   it("applies introductory rate for gemini-3.8-flash on 2026-12-31", () => {
     const rate = lookupModelPricing("gemini-3.8-flash", new Date("2026-12-31T18:00:00Z"));
     expect(rate.inputPerM).toBe(0.75);

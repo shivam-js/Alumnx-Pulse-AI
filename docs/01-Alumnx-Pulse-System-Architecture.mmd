@@ -1,32 +1,32 @@
 flowchart TB
-    subgraph Client["Frontend — Next.js App Router (React 19 + Tailwind)"]
-        CHAT["WhatsApp-Style Chat UI<br/>(Sidebar · Bubbles · Document Card · Job Cards · Feedback · Token Pill)"]
-        DASH["Analytics Dashboard<br/>(KPIs · Categories · Sentiment · Human vs AI · Cost Trends · Drill-Down)"]
+    subgraph Client["Frontend — Next.js 15 App Router (React 19 + Tailwind)"]
+        CHAT["WhatsApp-Style Chat UI<br/>(Sidebar · Bubbles · Document Card · Job Cards · Feedback · Cost Drawer)"]
+        DASH["Analytics Dashboard<br/>(KPIs · Unit Economics · Categories · Sentiment · Human vs AI · Drill-Down)"]
     end
 
-    subgraph Server["Backend — Next.js Route Handlers (Node Runtime)"]
+    subgraph Server["Backend — Next.js Route Handlers (Vercel hnd1 Tokyo)"]
         AUTH["Auth & Session Guard<br/>(HttpOnly JWT + Rate Limiter)"]
         CHAT_API["POST /api/chat/stream (SSE)"]
         RESUME_API["POST /api/resumes/upload"]
         FEEDBACK_API["POST /api/feedback"]
         ANALYTICS_API["GET /api/analytics/*"]
-        ORCH["Agent Orchestrator<br/>(State Machine + Telemetry Collector)"]
+        ORCH["Agent Orchestrator<br/>(Fast-Path Router + Telemetry Collector)"]
     end
 
-    subgraph Tools["Agent Capabilities & Guardrails"]
-        ROUTER["Intent Router & Query Rewriter<br/>(gemini-3.5-flash-lite)"]
-        RAG["Hybrid KB Retriever<br/>(pgvector Cosine + Postgres FTS + RRF)"]
-        PARSER["Resume Validator & Extractor<br/>(Magic Bytes · unpdf/mammoth · Zod Schema)"]
+    subgraph Tools["Agent Pillars: LLM · System Prompt · Read-Only Tools"]
+        ROUTER["Intent Router (Fast-Path + Fallback)<br/>(gemini-3.1-flash-lite)"]
+        RAG["Hybrid KB Retriever<br/>(pgvector HNSW + Postgres GIN FTS + RRF)"]
+        PARSER["Resume Validator & Extractor<br/>(Magic Bytes · unpdf/mammoth · 70+ Skill Net)"]
         MCP["Alumnx Jobs MCP Client<br/>READ-ONLY Allowlist<br/>(BLOCKS post_job!)"]
-        RERANK["Hybrid Job Filter & Re-Ranker<br/>(Deterministic Score + gemini-3.8-flash)"]
-        EVAL["Async Category & Sentiment Evaluator<br/>(gemini-3.5-flash-lite)"]
+        RERANK["Hybrid Job Filter & Re-Ranker<br/>(55% Deterministic + 45% gemini-3.1-flash-lite)"]
+        EVAL["Async Category & Sentiment Evaluator<br/>(gemini-3.1-flash-lite)"]
         COST["Stage-Wise Cost Meter<br/>(Effective-Dated Pricing Registry)"]
     end
 
     subgraph External["External Services & Storage"]
         GEMINI["Google Gemini API<br/>(@google/genai SDK)"]
         JOBS["Alumnx Jobs MCP Server<br/>(env: ALUMNX_MCP_URL)"]
-        PG[("Supabase PostgreSQL<br/>+ pgvector HNSW + FTS")]
+        PG[("Supabase PostgreSQL (Tokyo)<br/>+ pgvector HNSW + GIN FTS")]
     end
 
     CHAT --> AUTH
@@ -39,7 +39,7 @@ flowchart TB
     ORCH --> MCP --> JOBS
     ORCH --> RERANK --> GEMINI
     ORCH --> COST --> PG
-    ORCH -.->|post-response async| EVAL --> GEMINI
+    ORCH -.->|post-response| EVAL --> GEMINI
     EVAL --> PG
     FEEDBACK_API --> PG
     ANALYTICS_API --> PG
