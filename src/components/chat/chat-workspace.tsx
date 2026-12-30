@@ -14,6 +14,8 @@ import {
   LogOut,
   Menu,
   MessageSquarePlus,
+  PanelLeftClose,
+  PanelLeftOpen,
   Paperclip,
   Pencil,
   RotateCcw,
@@ -87,6 +89,7 @@ export function ChatWorkspace({
   const [errorBanner, setErrorBanner] = useState("");
   const [expandedTokenId, setExpandedTokenId] = useState<string | null>(null);
   const [showCostDrawer, setShowCostDrawer] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
@@ -218,6 +221,49 @@ export function ChatWorkspace({
       window.removeEventListener("online", update);
       window.removeEventListener("offline", update);
     };
+  }, []);
+
+  // Restore desktop sidebar preference (hydration-safe) & wire Ctrl/Cmd+B shortcut
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("alumnx-pulse-sidebar-open");
+      if (saved === "0") setDesktopSidebarOpen(false);
+    } catch {
+      // Ignore storage access errors
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        if (window.innerWidth >= 768) {
+          setDesktopSidebarOpen((prev) => {
+            const next = !prev;
+            try {
+              window.localStorage.setItem("alumnx-pulse-sidebar-open", next ? "1" : "0");
+            } catch {
+              // Ignore storage errors
+            }
+            return next;
+          });
+        } else {
+          setMobileSidebarOpen((prev) => !prev);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const toggleDesktopSidebar = useCallback(() => {
+    setDesktopSidebarOpen((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("alumnx-pulse-sidebar-open", next ? "1" : "0");
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
   }, []);
 
   function handleSelectConversation(id: string) {
@@ -630,6 +676,15 @@ export function ChatWorkspace({
           >
             <LogOut className="h-4 w-4" />
           </button>
+          <button
+            type="button"
+            onClick={() => setMobileSidebarOpen(false)}
+            title="Close sidebar"
+            aria-label="Close sidebar"
+            className="rounded-lg p-2 transition hover:bg-white/15 active:scale-95 md:hidden"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       </div>
 
@@ -767,9 +822,17 @@ export function ChatWorkspace({
 
   return (
     <div className="fixed inset-0 flex h-[100dvh] w-full overflow-hidden bg-slate-100 dark:bg-whatsapp-nightBg">
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-80 shrink-0 border-r border-slate-200 dark:border-whatsapp-nightBorder md:block">
-        {sidebarContent}
+      {/* Desktop Collapsible Sidebar (smooth glass-like slide, fixed inner width so text never reflows) */}
+      <aside
+        aria-hidden={!desktopSidebarOpen}
+        className={cn(
+          "hidden shrink-0 overflow-hidden border-r border-slate-200 transition-[width,opacity,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] dark:border-whatsapp-nightBorder md:block",
+          desktopSidebarOpen
+            ? "w-80 opacity-100"
+            : "pointer-events-none w-0 border-r-0 opacity-0",
+        )}
+      >
+        <div className="h-full w-80 min-w-[20rem]">{sidebarContent}</div>
       </aside>
 
       {/* Mobile Slide-Over Drawer */}
@@ -827,10 +890,39 @@ export function ChatWorkspace({
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
               aria-label="Open chat history"
-              className="shrink-0 rounded-lg p-1.5 transition hover:bg-white/15 md:hidden"
+              className="shrink-0 rounded-lg p-1.5 transition hover:bg-white/15 active:scale-95 md:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
+            <button
+              type="button"
+              onClick={toggleDesktopSidebar}
+              aria-label={desktopSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+              aria-expanded={desktopSidebarOpen}
+              title={
+                desktopSidebarOpen
+                  ? "Hide sidebar (Ctrl+B)"
+                  : "Show sidebar (Ctrl+B)"
+              }
+              className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white/95 ring-1 ring-white/15 transition-all duration-150 hover:bg-white/20 hover:ring-white/30 active:scale-95 md:inline-flex"
+            >
+              {desktopSidebarOpen ? (
+                <PanelLeftClose className="h-[18px] w-[18px]" />
+              ) : (
+                <PanelLeftOpen className="h-[18px] w-[18px]" />
+              )}
+            </button>
+            {!desktopSidebarOpen && (
+              <button
+                type="button"
+                onClick={handleNewChat}
+                aria-label="New chat"
+                title="New chat"
+                className="hidden h-9 w-9 shrink-0 animate-fade-in items-center justify-center rounded-xl bg-white/10 text-white/95 ring-1 ring-white/15 transition-all duration-150 hover:bg-white/20 hover:ring-white/30 active:scale-95 md:inline-flex"
+              >
+                <MessageSquarePlus className="h-[18px] w-[18px]" />
+              </button>
+            )}
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-whatsapp-header sm:h-10 sm:w-10 sm:text-base">
               A
             </div>
