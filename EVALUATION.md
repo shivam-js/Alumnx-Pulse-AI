@@ -95,7 +95,7 @@ Manually label **15 multi-turn sample conversations** covering:
 - **Factual Accuracy (completed KB questions):** **21/21 (`100%`)** after raising `maxOutputTokens` (`1500–2048`) and setting `thinkingLevel: "minimal"` *(1 keyword substring mismatch on `"18 January"` vs `"18 Jan"`, fixed in suite)*
 - **Out-of-Scope Abstention Rate (`kb-17` to `kb-21`):** **5/5 (`100.0%`)** — zero hallucinations on funding, M.Tech degree, intern salary, flights, or weather
 - **Total 24-Query Eval Cost (USD):** `$0.023890` (`< $0.001` per query!)
-- *(Note: `kb-22` hit free-tier RPM `429` during rapid back-to-back evaluation; retry + fallback logic verified working cleanly on transient `503` and `429` responses.)*
+- *(Note: `kb-22` hit free-tier RPM `429` during rapid back-to-back evaluation; single-attempt-per-model fallback across models (`maxAttempts = 1`, no within-model retry/backoff loop) was verified on transient `429` and `503` responses — the fallback guard covers HTTP `429/500/502/503/504`.)*
 
 ### Live Read-Only MCP Smoke Test
 - Confirmed live server exposes `post_job` — **our allowlist stripped it cleanly**.
