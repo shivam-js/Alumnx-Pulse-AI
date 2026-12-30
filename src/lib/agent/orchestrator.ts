@@ -53,7 +53,7 @@ function safeParseJson<T>(raw: string, fallback: T): T {
   }
 }
 
-function tryFastRoute(
+export function tryFastRoute(
   userMessage: string,
   hasResume: boolean,
 ): IntentRoute | null {
@@ -104,19 +104,28 @@ function tryFastRoute(
 
   // Clear Alumnx Knowledge Base queries (skips intent LLM call -> saves ~1.5s!)
   if (
-    /\b(alumnx|vijender|founder|cohort|accelerator|mentorship|fee|fees|cost|price|gst|duration|curriculum|week \d|demo day|orchard|placement|mock interview|success stor|alumni|contact|email|phone|address|hyderabad|talent hunt|prize|standard vs|guarantee)\b/i.test(
+    /\b(alumnx|vijender|found(ed|er|ers)?|cohort|accelerator|mentorship|fee|fees|cost|price|gst|duration|curriculum|week \d|demo day|orchard|placement|mock interview|success stor|alumni|contact|email|phone|address|hyderabad|talent hunt|prize|standard vs|guarantee)\b/i.test(
       lower,
     )
   ) {
-    const category = /fee|cohort|start|date|week|duration|accelerator|mentorship|standard|placement/.test(
-      lower,
-    )
-      ? "Admission & Cohorts"
-      : /founder|vijender|contact|email|phone|address|hyderabad|about/.test(lower)
+    const category =
+      /\b(found(ed|er|ers)?|vijender|vision|mission|contact|email|phone|address|hyderabad)\b/.test(
+        lower,
+      )
         ? "Founders & About"
-        : /career|roadmap|interview|role/.test(lower)
-          ? "Career Guidance"
-          : "Programs & Courses";
+        : /\b(fee|fees|cost|price|gst|cohort|start|date|dates|deadline|schedule|duration|week \d|standard|placement|mock interview)\b/.test(
+              lower,
+            )
+          ? "Admission & Cohorts"
+          : /\b(career|roadmap|interview|role|roles|advice|guidance)\b/.test(lower)
+            ? "Career Guidance"
+            : /\b(program|programs|programme|course|courses|curriculum|syllabus|accelerator|mentorship|workshop|training|capstone|orchard|project|projects|talent hunt|prize|prizes|success stor|alumni)\b/.test(
+                  lower,
+                )
+              ? "Programs & Courses"
+              : /\babout\b/.test(lower)
+                ? "Founders & About"
+                : "Others";
 
     return {
       intent: "kb_qa",

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { tryFastRoute } from "../src/lib/agent/orchestrator";
 import { SENTIMENT_EVAL_PROMPT } from "../src/lib/ai/prompts";
 import { QUESTION_CATEGORIES, SentimentEvalSchema } from "../src/lib/ai/schemas";
 
@@ -54,5 +55,30 @@ describe("Analytics accuracy & UX audit regression tests", () => {
     const stages = [0.026171, 0.0090109, 0.0020367, 0.0020209, 0.0019103, 0.0000771];
     const sum = Number(stages.reduce((a, b) => a + b, 0).toFixed(8));
     expect(sum).toBe(0.0412269);
+  });
+
+  it("tryFastRoute classifies founder/vision as Founders & About (not Programs & Courses)", () => {
+    const r = tryFastRoute(
+      "Who founded Alumnx AI Labs, and what is the company's vision?",
+      false,
+    );
+    expect(r?.intent).toBe("kb_qa");
+    expect(r?.questionCategory).toBe("Founders & About");
+  });
+
+  it("tryFastRoute classifies out-of-scope Alumnx queries (e.g. Series B) as Others, not Programs & Courses", () => {
+    const r = tryFastRoute("What was Alumnx's Series B valuation in 2026?", false);
+    expect(r?.questionCategory).toBe("Others");
+  });
+
+  it("tryFastRoute routes curriculum, cohort/fees, and greetings accurately", () => {
+    expect(
+      tryFastRoute("Tell me about the AI FDE Accelerator curriculum", false)?.questionCategory,
+    ).toBe("Programs & Courses");
+    expect(
+      tryFastRoute("When does the next cohort start and what are the fees?", false)
+        ?.questionCategory,
+    ).toBe("Admission & Cohorts");
+    expect(tryFastRoute("Hii", false)?.questionCategory).toBe("Others");
   });
 });
