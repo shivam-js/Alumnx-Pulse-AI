@@ -111,12 +111,12 @@
 
 | Category | Target | Design Mechanism |
 | --- | --- | --- |
-| **Latency** | First token < 2.0s (KB chat); full answer < 4.5s; resume parse + MCP match < 12s | Fast router (`gemini-3.5-flash-lite`), streaming SSE, parallel MCP tool calls, pgvector HNSW index |
-| **Reliability** | Zero unhandled crashes on live demo URL; graceful MCP fallback | Timeouts (10s MCP, 20s LLM), retries w/ exponential backoff, circuit-breaker style error card in chat if MCP is temporarily unreachable |
+| **Latency** | First token < 2.0s (KB chat); full answer < 4.5s; resume parse + MCP match < 12s | Fast-path regex + `gemini-3.1-flash-lite`, streaming SSE, parallel MCP tool calls, pgvector HNSW + GIN FTS indexes |
+| **Reliability** | Zero unhandled crashes on live demo URL; graceful MCP fallback | Timeouts (10s MCP, 11s LLM per attempt), single-attempt-per-model fallback chain (`429/500/502/503/504`), graceful error card if MCP is temporarily unreachable |
 | **Grounding Accuracy** | >= 95% factual accuracy on Golden KB Set; 100% abstention on out-of-scope prompts | Hybrid search + RRF + low-similarity abstention gate + strict system prompt + automated eval suite |
 | **Job Match Quality** | Ranked relevance clearly outperforms raw `search_jobs_by_resume` output; 100% valid MCP URLs | Multi-query retrieval + weighted scoring + LLM reranking + URL allow-list check against MCP response payload |
 | **Security & Privacy** | Zero leaked keys/MCP URLs; `post_job` 100% unreachable; PII-safe logs | Env-only secrets, Zod validation, MCP allowlist, magic-byte file checks, parameterized SQL, prompt-injection delimiters, security headers |
-| **Cost Efficiency** | Average KB query < $0.003–$0.006 USD; analytics & routing on Flash-Lite | Dual-model routing (`3.5-flash-lite` + `3.8-flash`), `max_output_tokens` + `thinking_level` control, KB context caching / top-k cap |
+| **Cost Efficiency** | Average KB query < $0.001–$0.002 USD; all generation on `gemini-3.1-flash-lite` | Cost-first `gemini-3.1-flash-lite` routing + `minimal` thinking, `max_output_tokens` caps, top-k cap |
 | **Accessibility** | Keyboard navigable, WCAG AA contrast, ARIA labels on icon buttons | Semantic HTML, focus rings, accessible feedback buttons & chart summaries |
 | **Observability** | Structured request IDs, stage latency (`ms`), token totals, error category | `usage_events` + structured JSON server logs (redacted) |
 

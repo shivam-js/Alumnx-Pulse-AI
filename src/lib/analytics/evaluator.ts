@@ -62,7 +62,7 @@ export async function persistUsageEvents(
 
 /**
  * Post-response AI-based sentiment evaluation + question categorization.
- * Runs on gemini-3.5-flash-lite (minimal thinking) and strictly writes source='AI_EVALUATED'.
+ * Runs on GEMINI_LITE_MODEL (default gemini-3.1-flash-lite, minimal thinking) and strictly writes source='AI_EVALUATED'.
  * NEVER overwrites explicit HUMAN_PROVIDED feedback!
  */
 export async function evaluateConversationSentimentAsync(

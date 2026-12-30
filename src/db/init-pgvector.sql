@@ -1,6 +1,6 @@
--- Run once in Supabase SQL Editor (or Postgres superuser) before Drizzle push/migrate
+-- Run once in Supabase SQL Editor (or Postgres superuser) before `npx drizzle-kit push`
 CREATE EXTENSION IF NOT EXISTS vector;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
--- After `npm run db:push`, add the GIN index on kb_chunks.fts_vector:
--- CREATE INDEX IF NOT EXISTS kb_chunks_fts_gin_idx ON kb_chunks USING gin (fts_vector);
+-- Note: Both `kb_chunks_embedding_hnsw_idx` (HNSW cosine) and `kb_chunks_fts_gin_idx` (GIN tsvector)
+-- are declared directly in src/db/schema.ts and created automatically by `npx drizzle-kit push`.

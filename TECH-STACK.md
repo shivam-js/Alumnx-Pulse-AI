@@ -15,7 +15,7 @@
 | **Styling & UI** | Tailwind CSS + shadcn/ui + Lucide Icons | Latest stable | Fast, crisp WhatsApp Web visual fidelity + executive analytics cards with dark/light polish | Heavy MUI/AntD (bloated, generic look) |
 | **Charts** | Recharts | 2.x/3.x | Composable, responsive Donut, Horizontal Bar, Dual-Axis Line/Area, and Stacked Cost charts | Chart.js (less declarative in React) |
 | **State & Fetching** | TanStack Query + React Hook Form | Latest stable | Clean cache invalidation for chat history, feedback mutations, and dashboard filters | Redux (unnecessary boilerplate) |
-| **AI SDK** | `@google/genai` *(official current SDK)* | Latest stable | Unified access to `gemini-3.8-flash`, `gemini-3.5-flash-lite`, `gemini-embedding-001`, structured JSON output, and full `usageMetadata` | `@google/generative-ai` (**legacy — DO NOT USE**) |
+| **AI SDK** | `@google/genai` *(official current SDK)* | Latest stable | Unified access to `gemini-3.1-flash-lite` (primary), `gemini-3.5-flash-lite` / `gemini-4-hydrogen` (fallbacks), `gemini-embedding-001`, structured JSON output, and full `usageMetadata` | `@google/generative-ai` (**legacy — DO NOT USE**) |
 | **MCP Client** | `@modelcontextprotocol/sdk` | Latest stable | Official Streamable HTTP / SSE MCP transport to call `ALUMNX_MCP_URL` directly from backend | Hand-rolled raw JSON-RPC fetch (fragile session negotiation) |
 | **Validation** | Zod | 3.x/4.x | Runtime validation for env vars, API requests, MCP tool outputs, and LLM JSON schemas | Manual `if` checks |
 | **PDF Parsing** | `unpdf` (or `pdf-parse`) | Latest stable | Pure JS/serverless-safe PDF text extraction (zero native binary breakage on Vercel!) | Python-only `pymupdf` (breaks serverless Node), `pdf2pic` (slow, unneeded) |
@@ -32,35 +32,36 @@
 
 ## 2. Gemini Model Routing Strategy (Cost & Quality Optimized)
 
-Instead of sending every task to one expensive model, **Alumnx Pulse** routes each pipeline stage to the optimal model:
+Following our live latency probe and cost review, **every generation stage defaults to `gemini-3.1-flash-lite`** (`$0.25 / $0.025 / $1.50` per 1M tokens) via `GEMINI_PRIMARY_MODEL` and `GEMINI_LITE_MODEL`. Only embeddings use a dedicated embedding model:
 
 | Pipeline Stage | Model ID | Thinking Level | Why |
 | --- | --- | --- | --- |
-| **Intent Classification & Query Rewriting** | `gemini-3.5-flash-lite` | `minimal` | Ultra-fast, lowest cost ($0.30 / $2.50 per 1M); deterministic JSON routing (`kb_qa`, `job_search`, `resume_followup`, `smalltalk`, `out_of_scope`) |
-| **KB Query & Chunk Embeddings** | `gemini-embedding-001` | N/A | Dedicated text-only embedding model ($0.15 / 1M input tokens), great retrieval quality, low latency |
-| **Grounded KB Answer Generation** | `gemini-3.8-flash` | `low` or `medium` | Strong instruction following, strict abstention compliance, natural WhatsApp-ready conciseness |
-| **Structured Resume Extraction** | `gemini-3.8-flash` | `low` | High accuracy extracting nested skills, YoE, roles, and preferences into strict JSON schema |
-| **Job Re-Ranking & Fit Explanation** | `gemini-3.8-flash` | `low` | Nuanced skill-equivalence reasoning (`FastAPI ≈ Python backend`, `LLM apps ≈ GenAI`) + grounded "why it fits" bullets |
-| **Question Categorization** | `gemini-3.5-flash-lite` | `minimal` | Simple fixed taxonomy classification — wasteful on larger models |
-| **AI Sentiment Evaluation (Async)** | `gemini-3.5-flash-lite` | `minimal` | Runs post-response when human feedback is absent; classifies `Happy` / `Neutral` / `Not happy` + confidence + rationale |
-| **Rolling Conversation Summary** | `gemini-3.5-flash-lite` | `minimal` | Compresses older turns (> 12 messages) to keep context tokens lean and accurate |
+| **Intent Classification & Query Rewriting** *(fallback when 0ms regex misses)* | `gemini-3.1-flash-lite` | `minimal` | Lowest-cost fast routing; deterministic regex handles common greetings, KB keyword queries, job keyword searches, and resume follow-ups at `$0.00` |
+| **KB Query & Chunk Embeddings** | `gemini-embedding-001` | N/A | Dedicated text-only embedding model (`$0.15 / 1M` input tokens, 768-dim); `gemini-3.1-flash-lite` is a generation model, not an embedding model |
+| **Grounded KB Answer Generation** | `gemini-3.1-flash-lite` | `minimal` | Strong instruction following and strict abstention compliance at the lowest cost |
+| **Structured Resume Extraction** | `gemini-3.1-flash-lite` | `minimal` | Paired with `normalizeResumeProfilePayload()` + 70+ tech-skill deterministic safety net |
+| **Job Re-Ranking & Fit Explanation** | `gemini-3.1-flash-lite` | `minimal` | Hybrid scoring (55% deterministic + 45% LLM semantic) keeps cost low and explanations grounded |
+| **Resume Follow-Up Q&A** | `gemini-3.1-flash-lite` | `minimal` | Grounded in parsed profile + matched jobs + top-3 KB chunks (`searchHybridKb`) |
+| **AI Sentiment Evaluation & Category (Async)** | `gemini-3.1-flash-lite` | `minimal` | Post-response classification (`AI_EVALUATED` stored separately from `HUMAN_PROVIDED`) |
+| **Automatic Transient Fallback** | `gemini-3.5-flash-lite` → `gemini-4-hydrogen` | `minimal` (`low` for Hydrogen) | Single attempt per model (`11s` timeout, no within-model backoff loop) on HTTP `429/500/502/503/504` or overload messages |
 
-> **Fallback Option:** If quota/availability requires switching the primary reasoning model, configure `GEMINI_PRIMARY_MODEL=gemini-4-hydrogen` or `gemini-3.6-flash` via environment variable — zero code change required. Avoid `gemini-2.5-flash` (deprecated in Google AI Studio).
+> **Configuration:** Override `GEMINI_PRIMARY_MODEL` / `GEMINI_LITE_MODEL` via environment variables with zero code change. Avoid `gemini-2.5-flash` (deprecated in Google AI Studio).
 
 ---
 
 ## 3. Verified Gemini API Pricing Table (USD per 1M Tokens)
 
-> **CRITICAL HACKATHON DATE DETAIL:** This talent hunt runs **29 Dec 2026 → 3 Jan 2027**. Per official Gemini Developer API pricing, **`gemini-3.8-flash` switches from introductory pricing to standard pricing on January 1, 2027!**  
-> Our `model_pricing` DB table is **effective-dated** so every query stores the exact rate in effect at the moment it executed.
+> **CRITICAL HACKATHON DATE DETAIL:** This talent hunt runs **29 Dec 2026 → 3 Jan 2027**. Our effective-dated `model_pricing` DB table tracks official rates across date boundaries — including **`gemini-3.8-flash`'s January 1, 2027 cutover** from intro to standard pricing — so any historical or overridden call records the exact rate in effect at execution time.  
+> Source: [Google Gemini API Pricing](https://ai.google.dev/gemini-api/docs/pricing).
 
 | Model ID | Effective From | Input ($ / 1M) | Cached Input ($ / 1M) | Output incl. Thinking ($ / 1M) | Notes |
 | --- | --- | :---: | :---: | :---: | --- |
-| `gemini-3.8-flash` | `2026-01-01` (thru `2026-12-31`) | `$0.75` | `$0.075` | `$3.75` | Introductory pricing |
-| `gemini-3.8-flash` | `2027-01-01` | `$1.50` | `$0.15` | `$7.50` | Standard pricing |
-| `gemini-4-hydrogen` | `2026-01-01` | `$1.50` | *(per catalog)* | `$7.50` | Fast alternative / fallback |
-| `gemini-3.5-flash-lite` | `2026-01-01` | `$0.30` | *(per catalog)* | `$2.50` | Fastest, low-cost routing/eval |
-| `gemini-embedding-001` | `2026-01-01` | `$0.15` | N/A | N/A | Text-only embeddings |
+| **`gemini-3.1-flash-lite`** | `2026-01-01` | **`$0.25`** | **`$0.025`** | **`$1.50`** | **Default primary & lite model (all generation stages)** |
+| `gemini-3.5-flash-lite` | `2026-01-01` | `$0.30` | `$0.03` | `$2.50` | First automatic fallback |
+| `gemini-4-hydrogen` | `2026-01-01` | `$1.50` | `$0.15` | `$7.50` | Second automatic fallback |
+| `gemini-3.8-flash` | `2026-01-01` (thru `2026-12-31`) | `$0.75` | `$0.075` | `$3.75` | Intro pricing (optional env override; historical catalog) |
+| `gemini-3.8-flash` | `2027-01-01` | `$1.50` | `$0.15` | `$7.50` | Standard pricing (optional env override; historical catalog) |
+| `gemini-embedding-001` | `2026-01-01` | `$0.15` | N/A | N/A | Text-only 768-dim RAG embeddings |
 | `gemini-embedding-2` | `2026-01-01` | `$0.20` | N/A | N/A | Multimodal optional upgrade |
 
 ### Cost Calculation Formula (Implemented in `src/lib/ai/pricing.ts`)
@@ -73,13 +74,14 @@ cost_usd =
 + ((output_tokens + thinking_tokens) / 1_000_000) * rate.output_per_m
 ```
 
-*(Note: verify whether `candidatesTokenCount` excludes `thoughtsTokenCount` in the active API response so thinking tokens are never double-counted or omitted — handle explicitly and unit-test both cases!)*
+*(Google Gemini's `candidatesTokenCount` excludes `thoughtsTokenCount`, so `outputIncludesThinking` defaults to `false`; both cases are unit-tested in `tests/pricing.test.ts`.)*
 
-### Estimated Unit Economics (Indicative)
+### Estimated Unit Economics (Sample Projection)
 
-- **Typical KB Q&A Turn** (router + 1 embed + ~1,500 input / ~300 output + async category/sentiment): **~$0.0025** (Dec 2026) / **~$0.0045** (Jan 2027) — less than **half a cent** per turn!
-- **Typical Resume Upload + Multi-Query MCP Re-Rank**: **~$0.009 – $0.018** depending on resume length & candidate job count.
-- **Note on Free Tier vs Paid Credits:** Free tier usage is $0 billed, while our dashboard always displays **Estimated Production Cost (Paid Tier equivalent)** clearly labeled so Alumnx sees realistic unit economics at scale.
+Based on a small measured `usage_events` sample (`n = 1–3` calls per stage on 30 Dec 2026) projected onto official `gemini-3.1-flash-lite` standard rates (`₹85 = $1 USD`):
+- **Typical KB Q&A Turn** (fast-path router + 1 embed + `1,594 in / 226 out` KB answer + async sentiment): **`~$0.000923` (`~₹0.08`)** — or **`~$0.00108` (`~₹0.09`)** when the LLM intent classifier also runs.
+- **Typical Resume Upload + Multi-Query MCP Re-Rank** (`2,519 in / 1,259 out` total across extract + re-rank + sentiment): **`~$0.002518` (`~₹0.21`)**.
+- **Note on Free Tier vs Paid Credits:** Free tier usage is `$0` billed; our dashboard always displays **Estimated Production Cost (Paid Tier equivalent)** so Alumnx sees realistic unit economics at scale.
 
 ---
 

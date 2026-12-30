@@ -82,15 +82,16 @@ Manually label **15 multi-turn sample conversations** covering:
 - **Vector Store:** Supabase PostgreSQL (`pgvector` HNSW, 768-dim `gemini-embedding-001`) + GIN FTS (`tsvector`)
 - **Total Ingestion Cost:** `$0.001200` (~`7,997` tokens)
 
-### Model Latency & Selection Benchmark (Live Probe)
+### Model Latency & Selection Benchmark (Live Probes: 29–30 Dec 2026)
 | Model | Latency | Reliability Observed | Decision |
 | --- | :---: | --- | --- |
-| `gemini-3.5-flash-lite` | **1,062 ms** | Fast, reliable (`$0.30 / $2.50` per 1M) | **Primary + Light Stages** |
+| **`gemini-3.1-flash-lite`** *(probed 30 Dec)* | **1,328 ms** | Fast, reliable (`$0.25 / $1.50` per 1M) | **Current Primary + All Generation Stages** |
+| `gemini-3.5-flash-lite` *(probed 29 Dec)* | **1,062 ms** | Fast, reliable (`$0.30 / $2.50` per 1M) | **1st Automatic Fallback** *(used in 29 Dec eval run below)* |
 | `gemini-3.6-flash` | 1,854 ms | Stable | Candidate option |
-| `gemini-4-hydrogen` | 2,648 ms | Stable on low-latency prompts (`$1.50 / $7.50` per 1M) | **Automatic Fallback** |
+| `gemini-4-hydrogen` | 2,648 ms | Stable on low-latency prompts (`$1.50 / $7.50` per 1M) | **2nd Automatic Fallback** |
 | `gemini-3.8-flash` | Spike / 503 | Temporary `503 UNAVAILABLE` during hunt | Supported via env override |
 
-### Golden KB Suite (`data/evals/kb-golden.json`)
+### Golden KB Suite (`data/evals/kb-golden.json` — run 29 Dec on `gemini-3.5-flash-lite`)
 - **Factual Accuracy (completed KB questions):** **21/21 (`100%`)** after raising `maxOutputTokens` (`1500–2048`) and setting `thinkingLevel: "minimal"` *(1 keyword substring mismatch on `"18 January"` vs `"18 Jan"`, fixed in suite)*
 - **Out-of-Scope Abstention Rate (`kb-17` to `kb-21`):** **5/5 (`100.0%`)** — zero hallucinations on funding, M.Tech degree, intern salary, flights, or weather
 - **Total 24-Query Eval Cost (USD):** `$0.023890` (`< $0.001` per query!)

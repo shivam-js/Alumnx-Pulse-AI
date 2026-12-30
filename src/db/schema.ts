@@ -278,5 +278,6 @@ export const kbChunks = pgTable(
       "hnsw",
       table.embedding.op("vector_cosine_ops"),
     ),
+    index("kb_chunks_fts_gin_idx").using("gin", table.ftsVector),
   ],
 );

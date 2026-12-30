@@ -1,8 +1,7 @@
-# Architecture Form Submission Draft (Due: 2 Jan 2027)
+# Architecture Form Submission Draft (Initial Dec 29 Snapshot)
 
-> **Form URL:** `https://forms.gle/6LDgVJLk9NKWiH869`  
-> **Tip:** Submit this early (29–30 Dec) so eligible Gemini API credits arrive while you're actively building!  
-> **Visual Diagram:** Render the Flowchart from [`../ARCHITECTURE.md`](../ARCHITECTURE.md#2-agent-execution-flowchart-core-request-lifecycle) at [mermaid.live](https://mermaid.live), export as crisp PNG/PDF, and attach/link it in the form.
+> **Status:** Archived snapshot of the initial Form 1 draft (`https://forms.gle/6LDgVJLk9NKWiH869`).  
+> **Superseded by [`../ARCHITECTURE.md`](../ARCHITECTURE.md)** (updated 30 Dec 2026): all generation stages now use **`gemini-3.1-flash-lite`** (`$0.25/$1.50` per 1M) with `gemini-embedding-001` for embeddings, exact system prompts, structure-aware chunking, PostgreSQL + `pgvector`/HNSW + GIN FTS rationale, and measured-sample cost projections.
 
 ---
 

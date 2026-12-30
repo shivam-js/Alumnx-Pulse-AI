@@ -18,14 +18,14 @@
 
 ---
 
-## Decision 2: Dual-Model Routing (`gemini-3.8-flash` + `gemini-3.5-flash-lite`)
+## Decision 2: Cost-First Primary Model (`gemini-3.1-flash-lite`) with Multi-Model Fallback
 
-- **Chosen:** Task-tiered Gemini model routing via `@google/genai` (NOT legacy `@google/generative-ai`, NOT deprecated `gemini-2.5-flash`).
-  - `gemini-3.5-flash-lite` (`minimal` thinking) → intent routing, query rewriting, categorization, async sentiment eval, rolling summary.
-  - `gemini-3.8-flash` (`low`/`medium` thinking) → grounded KB answer generation, structured resume extraction, job re-ranking.
-  - `gemini-embedding-001` → text embeddings for KB hybrid RAG.
-- **Why:** Cuts per-conversation cost by ~45–60% and reduces latency for classification/sentiment while preserving strong instruction-following and strict abstention on user-facing answers.
-- **Bonus FDE rigor:** Effective-dated `model_pricing` table handles `gemini-3.8-flash`'s Jan 1, 2027 rate cutover (`$0.75/$3.75` → `$1.50/$7.50` per 1M) automatically with per-event rate snapshots.
+- **Chosen:** Consolidate **all** generation stages onto **`gemini-3.1-flash-lite`** via `@google/genai` (NOT legacy `@google/generative-ai`, NOT deprecated `gemini-2.5-flash`), keeping a dedicated embedding model for RAG:
+  - `gemini-3.1-flash-lite` (`$0.25 / $0.025 / $1.50` per 1M, `minimal` thinking) → intent classification fallback, grounded KB answer generation, structured resume extraction, job re-ranking, resume follow-up Q&A, and async sentiment/category evaluation.
+  - `gemini-embedding-001` (`$0.15 / 1M`, 768-dim) → text embeddings for KB hybrid RAG (`gemini-3.1-flash-lite` is not an embedding model).
+  - Automatic transient fallback chain (`maxAttempts = 1` per model, `11s` timeout, HTTP `429/500/502/503/504`): `gemini-3.1-flash-lite` → `gemini-3.5-flash-lite` → `gemini-4-hydrogen`.
+- **Why:** Cuts output token cost by 40% vs `gemini-3.5-flash-lite` (`$1.50` vs `$2.50`/1M) and 80% vs `gemini-3.8-flash` Jan 2027 standard pricing (`$1.50` vs `$7.50`/1M), while deterministic regex fast-path routing + 70+ tech-skill extraction safety net preserve accuracy and reliability.
+- **Note:** Initially drafted with `gemini-3.8-flash` + `gemini-3.5-flash-lite`; updated on 30 Dec 2026 after cost/latency review. Effective-dated `model_pricing` still tracks `gemini-3.8-flash`'s Jan 1, 2027 cutover (`$0.75/$3.75` → `$1.50/$7.50` per 1M) for historical accuracy and env overrides.
 
 ---
 

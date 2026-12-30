@@ -4,10 +4,10 @@
 > Built by **Shivam Prasad** for the **Alumnx AI Labs — AI FDE Talent Hunt (Dec 2026 – Jan 2027)**.
 
 [![Live Demo](https://img.shields.io/badge/Live_App-alumnx--pulse--ai.vercel.app-008069?logo=vercel)](https://alumnx-pulse-ai.vercel.app)
-[![CI](https://img.shields.io/badge/Tests-29%2F29_Passing-22C55E?logo=vitest)](#verification--testing)
+[![CI](https://img.shields.io/badge/Tests-30%2F30_Passing-22C55E?logo=vitest)](#verification--testing)
 [![Next.js](https://img.shields.io/badge/Next.js-15.5_App_Router-black?logo=next.js)](#tech-stack)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript)](#tech-stack)
-[![Gemini](https://img.shields.io/badge/Google_GenAI-Gemini_3.5_Flash--Lite_%2B_4_Hydrogen-4285F4?logo=google)](#tech-stack)
+[![Gemini](https://img.shields.io/badge/Google_GenAI-Gemini_3.1_Flash--Lite-4285F4?logo=google)](#tech-stack)
 [![MCP](https://img.shields.io/badge/MCP-Read--Only_Allowlist-4F46E5)](#security--safety)
 [![Postgres](https://img.shields.io/badge/Supabase-pgvector_%2B_GIN_FTS-336791?logo=postgresql)](#architecture-diagrams)
 
@@ -62,14 +62,14 @@ Prospective learners visiting **Alumnx AI Labs** need fast, accurate, zero-hallu
 | **Avg Cost per KB Query** | **`< $0.001`** (`$0.0239` across 24 eval queries) |
 | **Live Resume Matching** | **`43` skills extracted** · ranked **`98%` / `94%`** matches with verified `alumnx.com/jobs/...` links |
 | **Live MCP Security Verification** | Confirmed live server exposes `post_job` — **stripped & hard-blocked by allowlist** |
-| **Automated Test Suite (`Vitest`)** | **`29/29` tests passing** (`5` suites) · `0` TypeScript errors · `0` ESLint errors |
+| **Automated Test Suite (`Vitest`)** | **`30/30` tests passing** (`5` suites) · `0` TypeScript errors · `0` ESLint errors |
 | **Production Build (`Next.js 15.5`)** | **`19/19` routes & pages** compiled cleanly |
 
 ### UX & Performance Engineering
 - **Co-located Serverless Region:** Vercel deployed in **`hnd1` (Tokyo)** via [`vercel.json`](./vercel.json) right next to Supabase (`ap-northeast-1`) to minimize DB round-trip latency.
 - **0ms Instant UI Flows:** Instant **New Chat** (lazy DB creation on first send — zero orphan rows), **0ms SWR chat switching**, direct **SSE reply rendering**, **0ms deterministic fast-path router** (skips LLM routing on clear greetings, KB queries, job keywords & resume follow-ups), and parallel resume extraction + MCP retrieval.
 - **Modern Design System:** Zero-flash **Dark / Light mode** toggle across every route (authentic WhatsApp Dark palette + dark-mode-aware Recharts), rotating friendly **`TypingBubble`** with elapsed timer, **mobile-first `100dvh` fixed chat shell** with safe-area footer & slide-over drawer, personalized greeting, offline detection banner, and one-click **Retry**.
-- **Production Resilience:** Per-attempt timeouts, exponential backoff, graceful model fallback (`gemini-3.5-flash-lite` → `gemini-4-hydrogen`), and guaranteed Vercel-safe `AI_EVALUATED` sentiment persistence.
+- **Production Resilience:** `11s` per-attempt timeouts with single-attempt-per-model fallback (`gemini-3.1-flash-lite` → `gemini-3.5-flash-lite` → `gemini-4-hydrogen`) on transient HTTP `429/500/502/503/504` errors, plus guaranteed Vercel-safe `AI_EVALUATED` sentiment persistence.
 
 ---
 
@@ -91,7 +91,7 @@ Prospective learners visiting **Alumnx AI Labs** need fast, accurate, zero-hallu
 | --- | --- |
 | **Framework & Language** | Next.js 15.5 (App Router), React 19, TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`) |
 | **UI & Charts** | Tailwind CSS (class-based Dark/Light mode), Lucide Icons, Recharts, `react-markdown` + `remark-gfm` |
-| **AI SDK & Models** | Official `@google/genai` SDK — `gemini-3.5-flash-lite` (primary, `1.06s` live), `gemini-4-hydrogen` (fallback), `gemini-embedding-001` (768-dim) |
+| **AI SDK & Models** | Official `@google/genai` SDK — `gemini-3.1-flash-lite` (primary, `1.33s` live probe, `$0.25/$1.50` per 1M), `gemini-3.5-flash-lite` & `gemini-4-hydrogen` (fallbacks), `gemini-embedding-001` (768-dim) |
 | **MCP Client** | Official `@modelcontextprotocol/sdk` (Streamable HTTP) with read-only allowlist & native Markdown list parser |
 | **Document Parsing** | `unpdf` (PDF), `mammoth` (DOCX), magic-byte validation, PII redaction, XML prompt-injection guard |
 | **Database & ORM** | Supabase PostgreSQL (`pgvector` HNSW + GIN `tsvector` FTS) + Drizzle ORM |
@@ -137,7 +137,8 @@ Open `http://localhost:3000` (Landing), `http://localhost:3000/chat` (Assistant)
 See [`.env.example`](./.env.example) for the complete template. Required keys:
 - `DATABASE_URL` — Supabase Transaction Pooler URI (`?sslmode=require`)
 - `GEMINI_API_KEY` — Google Gemini API key (server-side only)
-- `GEMINI_PRIMARY_MODEL` — Defaults to `gemini-3.5-flash-lite`
+- `GEMINI_PRIMARY_MODEL` — Defaults to `gemini-3.1-flash-lite`
+- `GEMINI_LITE_MODEL` — Defaults to `gemini-3.1-flash-lite`
 - `ALUMNX_MCP_URL` — Personal MCP endpoint from `https://alumnx.com/jobs` (server-side only)
 - `SESSION_SECRET` — Cryptographically random 32+ character string
 
@@ -148,7 +149,7 @@ See [`.env.example`](./.env.example) for the complete template. Required keys:
 ```bash
 npm run typecheck   # Strict TypeScript check
 npm run lint        # ESLint check
-npm test            # 29 unit & security tests (MCP allowlist, pricing cutover, RRF, resume validator)
+npm test            # 30 unit & security tests (MCP allowlist, pricing cutover, RRF, resume validator)
 npm run build       # Production Next.js build (19 routes)
 
 # Live Golden KB Eval (requires .env.local + ingested KB)
@@ -170,7 +171,7 @@ node --env-file=.env.local --import tsx scripts/eval-kb.ts
 
 | Document | Purpose |
 | --- | --- |
-| [ARCHITECTURE.md](./ARCHITECTURE.md) | Submitted flowcharts, pipeline deep dives, ERD & API contracts *(unchanged)* |
+| [ARCHITECTURE.md](./ARCHITECTURE.md) | System & agent flowcharts, exact LLM routing, prompts, chunking, DB rationale & unit costs |
 | [REQUIREMENTS.md](./REQUIREMENTS.md) | Complete PRD, FR/NFR specifications, and 100-pt rubric traceability |
 | [TECH-STACK.md](./TECH-STACK.md) | Stack rationale, model routing, and verified 2026/2027 Gemini pricing |
 | [EVALUATION.md](./EVALUATION.md) | Live empirical benchmarks, golden KB eval results, and MCP smoke-test notes |

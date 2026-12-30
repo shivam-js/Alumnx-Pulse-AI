@@ -101,14 +101,14 @@ Following the cost-efficiency review and a live latency probe (`gemini-3.1-flash
 
 | Pipeline Step | Exact Model ID | Reason / Notes |
 | --- | --- | --- |
-| **Intent Classification** *(only when 0ms fast-path misses)* | `gemini-3.1-flash-lite` | Cheapest & fast (`minimal` thinking); deterministic regex handles ~80% of turns at `$0.00` |
+| **Intent Classification** *(only when 0ms fast-path misses)* | `gemini-3.1-flash-lite` | Cheapest & fast (`minimal` thinking); deterministic regex fast-path handles common greetings, KB keyword queries, job keyword searches, and resume follow-ups at `$0.00` |
 | **Query & KB Chunk Embeddings** | **`gemini-embedding-001`** *(not 3.1 Flash-Lite)* | **Why not 3.1 Flash-Lite:** `gemini-3.1-flash-lite` is a text generation model, not an embedding model. Dedicated `gemini-embedding-001` (`$0.15 / 1M` input, 768-dim) is cheaper and purpose-built for vector retrieval. |
-| **Grounded KB Answer Generation** | `gemini-3.1-flash-lite` | Most cost-efficient; achieved `21/21` factual accuracy & `5/5` abstention with strict grounding prompt |
+| **Grounded KB Answer Generation** | `gemini-3.1-flash-lite` | Most cost-efficient for grounded RAG replies *(note: our 29 Dec `21/21` accuracy & `5/5` abstention eval ran on `gemini-3.5-flash-lite` prior to adopting `3.1-flash-lite`)* |
 | **Resume Structured JSON Extraction** | `gemini-3.1-flash-lite` | Paired with `normalizeResumeProfilePayload()` + 70+ skill deterministic safety net (no need for expensive flagship model) |
 | **Job Fit Re-Ranking & Explanations** | `gemini-3.1-flash-lite` | Combined 55% deterministic scoring + 45% LLM semantic scoring keeps cost low and quality high |
 | **Resume Follow-Up Q&A** | `gemini-3.1-flash-lite` | Concise advisor replies grounded in parsed profile + matched jobs + KB context |
 | **Async Category & AI Sentiment Eval** | `gemini-3.1-flash-lite` | High-volume classification task (`AI_EVALUATED` stored separately from `HUMAN_PROVIDED`) |
-| **Automatic Transient Fallback** *(503/429 only)* | `gemini-3.5-flash-lite` → `gemini-4-hydrogen` | Invoked **only** when `3.1-flash-lite` returns a temporary 503/429 spike or times out; logs exact served model for accurate billing |
+| **Automatic Transient Fallback** *(no within-model retry loop)* | `gemini-3.5-flash-lite` → `gemini-4-hydrogen` | `src/lib/ai/client.ts` runs `maxAttempts = 1` per model with an `11s` per-attempt timeout (no exponential backoff loop) and falls back immediately on HTTP `429, 500, 502, 503, 504` or overload/quota messages; logs the exact served model for accurate billing |
 
 > *Why our initial draft mentioned `gemini-3.8-flash` & `gemini-3.5-flash-lite`:* We initially allocated `3.8-flash` for extraction/re-ranking headroom, then consolidated **all** generation stages onto **`gemini-3.1-flash-lite`** after testing — cutting output cost by **40% vs `3.5-flash-lite`** (`$1.50` vs `$2.50`/1M) and **80% vs `3.8-flash` Jan 2027 standard pricing** (`$1.50` vs `$7.50`/1M)!
 
@@ -137,7 +137,7 @@ STRICT GROUNDING RULES (ZERO EXCEPTIONS):
 - `kb_qa`: Questions about Alumnx AI Labs, founders, courses, programs, cohorts, success stories, admissions → calls **Hybrid KB Retriever** (`pgvector` + FTS).
 - `job_search_keyword`: Requests for open jobs by keyword/role → calls read-only MCP tool **`search_jobs_by_keyword`**.
 - `resume_upload` (file attached): Validates PDF/DOCX → extracts JSON profile → calls **`search_jobs_by_resume`** + **`search_jobs_by_keyword`** (`post_job` is **hard-blocked and stripped from tool schemas**).
-- `resume_followup`: Follow-ups referencing uploaded resume, skill gaps, or matched jobs → uses saved profile + cached jobs + verified KB program context.
+- `resume_followup`: Follow-ups referencing uploaded resume, skill gaps, or matched jobs → uses saved profile + cached jobs + top-3 KB chunks from `searchHybridKb()` for verified program context.
 - `smalltalk` / `out_of_scope`: Friendly greeting or strict abstention (no fabricated answers, no external tools).
 
 ### 4.3 Resume Extraction & Prompt-Injection Guard
@@ -148,8 +148,8 @@ STRICT GROUNDING RULES (ZERO EXCEPTIONS):
 
 ## 5. Chunking Strategy & Rationale (`src/lib/rag/chunker.ts`)
 
-- **Method:** **Heading-aware hierarchical chunking** (detects both Markdown `#` headings AND Google-Docs exported numbered headings like `1. About Alumnx AI Labs`, `3.1 AI FDE Accelerator`, `5.6 Success stories`).
-- **Chunk Size & Overlap:** **`380 tokens` max** (`~1,520 chars`) with **`55-token` overlap** (`~220 chars`), preferring paragraph → newline → space boundaries so sentences/tables aren't chopped awkwardly.
+- **Method:** **Structure-aware (heading- and boundary-based) chunking** — not semantic/embedding-based splitting. Detects both Markdown `#` headings AND Google-Docs exported numbered headings like `1. About Alumnx AI Labs`, `3.1 AI FDE Accelerator`, `5.6 Success stories`.
+- **Chunk Size & Overlap:** **`380 tokens` max** (`~1,520 chars`) with **`55-token` overlap** (`~220 chars`), using a `~4 chars/token` estimator (`estimateTokenCount`) and preferring paragraph → newline → space boundaries so sentences/tables aren't chopped awkwardly.
 - **Section Breadcrumb Prefixing:** Every chunk is prefixed with `[Section > Subsection]` (e.g., `[3. Our programs and curriculum > 3.1 AI FDE Accelerator]`) so embeddings and FTS retain semantic context even for sub-chunks.
 - **Idempotency:** SHA-256 `content_hash` on `kb_documents` prevents duplicate rows on re-ingestion.
 - **Real Result:** Official `alumnx-kb.md` (512 lines, 29.4 KB) splits cleanly into **34 chunks across 24 unique semantic sections** (ingestion cost: `$0.0012` once).
@@ -159,7 +159,7 @@ STRICT GROUNDING RULES (ZERO EXCEPTIONS):
 
 ## 6. Vector Database Choice & Rationale
 
-- **Choice:** **PostgreSQL + `pgvector` (HNSW cosine index) + native GIN `tsvector` Full-Text Search** hosted on **Supabase** (region `ap-northeast-1`, co-located with Vercel `hnd1` Tokyo).
+- **Choice:** **PostgreSQL + `pgvector` (`kb_chunks_embedding_hnsw_idx`, HNSW cosine) + native GIN `tsvector` Full-Text Search (`kb_chunks_fts_gin_idx`)** hosted on **Supabase** (region `ap-northeast-1`, co-located with Vercel `hnd1` Tokyo). Both indexes are declared directly in `src/db/schema.ts` and created automatically by `npx drizzle-kit push` (with `vector` and `pgcrypto` extensions enabled via `src/db/init-pgvector.sql`).
 - **Why `pgvector` inside Postgres instead of a separate vector DB (Pinecone / Chroma / Qdrant)?**
   1. **True Hybrid Search in One DB:** Runs dense vector cosine search (`<=>` with HNSW index) AND sparse keyword search (`plainto_tsquery` + `ts_rank_cd` with GIN index) side-by-side and fuses with **Reciprocal Rank Fusion (RRF)** — catching exact dates (`18 Jan`), fees (`₹20,060`), and acronyms (`FDE`, `MCP`) that pure vector search misses.
   2. **Zero Sync Drift & ACID Integrity:** Conversations, messages, resumes, usage events, feedback, and KB chunks live in one relational schema — deleting a document cascades cleanly to its embeddings.
@@ -169,7 +169,7 @@ STRICT GROUNDING RULES (ZERO EXCEPTIONS):
 
 ## 7. Approximate Cost per Query (USD & INR)
 
-> Based on **official `gemini-3.1-flash-lite` pricing** (`$0.25 / 1M` input, `$1.50 / 1M` output incl. thinking) + `gemini-embedding-001` (`$0.15 / 1M` input), using **actual token averages measured from our live Supabase `usage_events` table** (`₹85 = $1 USD`).
+> **Methodology & Transparency:** Token counts below come from a **small measured sample (`n = 1–3` calls per stage)** captured in our Supabase `usage_events` table on **30 Dec 2026** while running `gemini-3.5-flash-lite` (prior to adopting `gemini-3.1-flash-lite` as primary). Costs are **projected onto official published standard pricing** ([Gemini API Pricing](https://ai.google.dev/gemini-api/docs/pricing)): `gemini-3.1-flash-lite` at **`$0.25 / 1M` input** and **`$1.50 / 1M` output (incl. thinking)** + `gemini-embedding-001` at **`$0.15 / 1M` input**, assuming **`₹85 = $1 USD`**. Treat these as order-of-magnitude estimates rather than large-scale production averages.
 
 ### 7.1 Standard KB Q&A Turn *(Fast-Path Router = `$0`)*
 | Stage | Model | Avg Input Tokens | Avg Output Tokens | Cost (USD) | Cost (INR) |

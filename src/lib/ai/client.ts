@@ -64,7 +64,9 @@ function buildFallbackChain(primary: string, lite: string): string[] {
 
 /**
  * Single gateway for ALL Gemini text/JSON generation calls.
- * - Automatic retry + exponential backoff + graceful model fallback on 503/429 spikes
+ * - Single attempt per model (maxAttempts = 1; no within-model retry/backoff loop) with 11s timeout
+ * - Immediate fallback across [primary, lite, gemini-3.5-flash-lite, gemini-4-hydrogen]
+ *   on transient HTTP 429/500/502/503/504 errors or overload/quota messages
  * - Records the EXACT model that actually served the request for 100% accurate USD cost math
  */
 export async function generateWithTelemetry(opts: GenerateTextOptions): Promise<{
@@ -94,7 +96,7 @@ export async function generateWithTelemetry(opts: GenerateTextOptions): Promise<
         };
 
         if (opts.thinkingLevel) {
-          // gemini-3.5-flash-lite supports minimal/low/medium/high; gemini-4-hydrogen uses low/medium/high/xhigh
+          // gemini-3.1-flash-lite / gemini-3.5-flash-lite support minimal/low/medium/high; gemini-4-hydrogen uses low+
           const safeLevel =
             model === "gemini-4-hydrogen" && opts.thinkingLevel === "minimal"
               ? "low"
