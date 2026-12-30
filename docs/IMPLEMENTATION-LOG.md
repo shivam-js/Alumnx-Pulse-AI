@@ -88,3 +88,14 @@ Tracking every phase of the Alumnx Pulse AI Master Execution Roadmap after recei
 - **Gateway delta (`GET /v1/usage`):** `66 -> 76` requests (`+10`), `$0.031212 -> $0.036187` (`+$0.004975`), **`$0.513813` remaining (`93.4%`)**.
 - **Minor observation:** `feedbackSources` was `[]` immediately after the smoke turns (non-blocking; no code change made).
 - **Report:** `docs/PRODUCTION-SMOKE-REPORT.md`.
+
+---
+
+## Targeted RAG Accuracy & Response-Consistency Audit (Issues 1–6)
+- **Date:** 2026-12-30, 22:30 IST
+- **Status:** Complete (minimal safe fixes + 9 regression tests)
+- **Root causes found & fixed:**
+  - `Issue 2`: `plainto_tsquery` returned `[]` on multi-part queries and `topK: 5` clipped overview/placement chunks; added `isMultiIntentKbQuery()` (`topK: 5 → 8`) + sanitized `buildFlexibleFtsQuery()` OR fallback (verified live: `0 → 7` FTS hits, all 4 sub-topics retrieved).
+  - `Issue 6`: `RESUME_EXTRACTION_PROMPT` hardcoded `"preferredLocations": ["Hyderabad", "Bengaluru"]`; cleared to `[]` with explicit non-assumption rule and labeled JobCard `% relevance` (not hiring probability).
+  - `Issues 1, 3, 4, 5`: Added explicit `KB_SYSTEM_PROMPT` rules for partial answers, `26 Feb` vs `27 Feb Demo Day`, recurring timetable vs individual-day agendas, dual eligibility (`no prior AI` + `comfortable programming`), Standard vs Placement Support benefits, top-10 referral (`BOTH plans`), and no job guarantee.
+- **Report:** `docs/RAG-CONSISTENCY-AUDIT.md`.

@@ -146,7 +146,7 @@ export async function POST(req: Request) {
   const topSkills = uniqueSkills.slice(0, 6).join(", ");
   const assistantSummary =
     matchResult.jobCards.length > 0
-      ? `Thanks for sharing your resume! I extracted **${uniqueSkills.length} skills**${topSkills ? ` (e.g. ${topSkills})` : ""} and ranked **${matchResult.jobCards.length} best-fit roles** from **${matchResult.dedupedCount} unique Alumnx Jobs listings** (${matchResult.rawCandidateCount} raw retrieved via read-only MCP).\n\n${matchResult.overallAdvice}`
+      ? `Thanks for sharing your resume! I extracted **${uniqueSkills.length} skills**${topSkills ? ` (e.g. ${topSkills})` : ""} and ranked **${matchResult.jobCards.length} best-fit roles** from **${matchResult.dedupedCount} unique Alumnx Jobs listings** (${matchResult.rawCandidateCount} raw retrieved via read-only MCP).\n\n${matchResult.overallAdvice}\n\n*Percentages reflect profile-to-role relevance scores, not hiring probabilities.*`
       : matchResult.overallAdvice;
 
   const [savedAiMsg] = await db

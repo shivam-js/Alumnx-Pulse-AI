@@ -41,12 +41,13 @@ export const JobCard = memo(function JobCard({ job }: { job: JobCardPayload }) {
         {/* Clean horizontal bar on mobile, stacked right column on desktop */}
         <div className="flex shrink-0 items-center justify-between gap-2 pt-0.5 sm:flex-col sm:items-end sm:justify-start sm:gap-1.5 sm:pt-0">
           <span
+            title="Profile-to-role relevance score (not a hiring probability)"
             className={cn(
               "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1",
               scoreTone,
             )}
           >
-            {job.matchScore}% match
+            {job.matchScore}% relevance
           </span>
           <a
             href={job.jobUrl}
