@@ -86,6 +86,14 @@ export async function getSentimentAnalytics(
   const db = getDb();
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 
+  // Eligible user queries in the same date range (denominator for human feedback coverage!)
+  const eligibleRes = await db.execute(sql`
+    SELECT COUNT(*)::int AS eligible_queries
+    FROM messages
+    WHERE role = 'user' AND created_at >= ${since}::timestamptz
+  `);
+  const eligibleQueries = Number(toRows(eligibleRes)[0]?.eligible_queries ?? 0);
+
   // Feedback source split (always across all sources)
   const sourceRes = await db.execute(sql`
     SELECT source, COUNT(*)::int AS count
@@ -102,6 +110,10 @@ export async function getSentimentAnalytics(
     sourceRows.find((r) => r.source === "AI_EVALUATED")?.count ?? 0,
   );
   const totalSource = humanCount + aiCount;
+  const humanCoveragePercent =
+    eligibleQueries > 0 ? Number(((humanCount / eligibleQueries) * 100).toFixed(1)) : 0;
+  const aiCoveragePercent =
+    eligibleQueries > 0 ? Number(((aiCount / eligibleQueries) * 100).toFixed(1)) : 0;
 
   // Sentiment distribution respecting active filter
   const distRes =
@@ -170,6 +182,13 @@ export async function getSentimentAnalytics(
       },
     ],
     totalResponses: totalDist,
+    coverage: {
+      eligibleQueries,
+      humanCount,
+      aiCount,
+      humanCoveragePercent,
+      aiCoveragePercent,
+    },
     sources: [
       {
         source: "Human Provided",
@@ -222,20 +241,26 @@ export async function getCostTrends(days: number) {
     `),
   ]);
 
+  const byStage = toRows(stageRes).map((r) => ({
+    stage: String(r.stage),
+    inputTokens: Number(r.input_tokens ?? 0),
+    outputTokens: Number(r.output_tokens ?? 0),
+    totalTokens: Number(r.total_tokens ?? 0),
+    costUsd: Number(Number(r.cost_usd ?? 0).toFixed(8)),
+    calls: Number(r.calls ?? 0),
+  }));
+  const stageTotalUsd = Number(
+    byStage.reduce((sum, s) => sum + s.costUsd, 0).toFixed(8),
+  );
+
   return {
     trend: toRows(trendRes).map((r) => ({
       day: String(r.day),
       tokens: Number(r.tokens ?? 0),
-      costUsd: Number(Number(r.cost_usd ?? 0).toFixed(6)),
+      costUsd: Number(Number(r.cost_usd ?? 0).toFixed(8)),
     })),
-    byStage: toRows(stageRes).map((r) => ({
-      stage: String(r.stage),
-      inputTokens: Number(r.input_tokens ?? 0),
-      outputTokens: Number(r.output_tokens ?? 0),
-      totalTokens: Number(r.total_tokens ?? 0),
-      costUsd: Number(Number(r.cost_usd ?? 0).toFixed(6)),
-      calls: Number(r.calls ?? 0),
-    })),
+    byStage,
+    stageTotalUsd,
   };
 }
 
@@ -255,6 +280,16 @@ export async function getRecentConversations(
       WHERE role = 'user'
       ORDER BY conversation_id, created_at ASC
     ),
+    best_cat AS (
+      SELECT DISTINCT ON (conversation_id)
+        conversation_id, question_category
+      FROM messages
+      WHERE role = 'assistant' AND question_category IS NOT NULL
+      ORDER BY
+        conversation_id,
+        CASE WHEN question_category <> 'Others' THEN 0 ELSE 1 END,
+        created_at ASC
+    ),
     latest_fb AS (
       SELECT DISTINCT ON (conversation_id)
         conversation_id, sentiment, source, rationale, confidence
@@ -266,7 +301,7 @@ export async function getRecentConversations(
       c.id,
       c.title,
       COALESCE(fq.sample_question, c.title) AS sample_question,
-      COALESCE(c.primary_category, 'Others') AS category,
+      COALESCE(c.primary_category, bc.question_category, 'Others') AS category,
       lf.sentiment,
       lf.source AS sentiment_source,
       lf.rationale AS sentiment_rationale,
@@ -278,6 +313,7 @@ export async function getRecentConversations(
       c.last_message_at
     FROM conversations c
     LEFT JOIN first_q fq ON fq.conversation_id = c.id
+    LEFT JOIN best_cat bc ON bc.conversation_id = c.id
     LEFT JOIN latest_fb lf ON lf.conversation_id = c.id
     WHERE c.last_message_at >= ${since}::timestamptz
     ${sourceFilter === "ALL" ? sql`` : sql`AND lf.source = ${sourceFilter}`}

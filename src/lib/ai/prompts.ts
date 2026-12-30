@@ -82,11 +82,20 @@ Rules:
 export const SENTIMENT_EVAL_PROMPT = `You are evaluating user satisfaction for the Alumnx AI Labs conversational agent.
 Review the conversation context (especially how the user reacted to assistant answers: thanks, positive follow-ups, frustration, repetition, unresolved abstentions, or neutral factual queries).
 
-Classify sentiment as:
-- "HAPPY": satisfied, appreciative, or smoothly progressing toward their goal.
-- "NEUTRAL": purely informational query with no clear positive/negative signal.
-- "NOT_HAPPY": frustrated, confused, repeated unmet question, abrupt negative feedback, or disappointed by missing/unhelpful answer.
+Return ONLY valid JSON using these EXACT camelCase keys (no markdown fences):
+{
+  "sentiment": "NEUTRAL",
+  "confidence": 0.8,
+  "rationale": "One concise sentence referencing observed conversation cues.",
+  "questionCategory": "Programs & Courses"
+}
 
-Also assign the primary questionCategory from the enum.
-Provide a confidence (0-1) and a brief 1-sentence rationale referencing observed conversation cues.
-Return strictly valid JSON.`;
+Rules:
+- sentiment MUST be EXACTLY one of: "HAPPY", "NEUTRAL", "NOT_HAPPY"
+  * "HAPPY": satisfied, appreciative, or smoothly progressing toward their goal.
+  * "NEUTRAL": purely informational query with no clear positive/negative signal.
+  * "NOT_HAPPY": frustrated, confused, repeated unmet question, abrupt negative feedback, or disappointed by missing/unhelpful answer.
+- questionCategory MUST be EXACTLY one of:
+  "Programs & Courses", "Job Opportunities", "Admission & Cohorts", "Resume Review", "Career Guidance", "Founders & About", "Others"
+- confidence MUST be a number between 0 and 1.
+- rationale MUST be a concise 1-sentence explanation.`;

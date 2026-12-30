@@ -15,7 +15,10 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const rawDays = Number(url.searchParams.get("days") ?? 30);
   const days = Number.isFinite(rawDays) && rawDays >= 1 && rawDays <= 365 ? Math.floor(rawDays) : 30;
-  const rows = await getRecentConversations(days, "ALL", 500);
+  const rawSource = url.searchParams.get("source") ?? "ALL";
+  const source: "ALL" | "HUMAN_PROVIDED" | "AI_EVALUATED" =
+    rawSource === "HUMAN_PROVIDED" || rawSource === "AI_EVALUATED" ? rawSource : "ALL";
+  const rows = await getRecentConversations(days, source, 500);
 
   const header = [
     "Conversation ID",
@@ -48,7 +51,7 @@ export async function GET(req: Request) {
   return new Response([header, ...body].join("\n"), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="alumnx-pulse-analytics-${days}d.csv"`,
+      "Content-Disposition": `attachment; filename="alumnx-pulse-analytics-${days}d-${source.toLowerCase()}.csv"`,
     },
   });
 }

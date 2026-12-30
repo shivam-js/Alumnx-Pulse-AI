@@ -52,11 +52,19 @@ interface DashboardData {
   sentiment: {
     distribution: { label: string; key: string; count: number; percentage: number }[];
     totalResponses: number;
+    coverage?: {
+      eligibleQueries: number;
+      humanCount: number;
+      aiCount: number;
+      humanCoveragePercent: number;
+      aiCoveragePercent: number;
+    };
     sources: { source: string; key: string; count: number; percentage: number }[];
     agreement: { compared: number; agreed: number; ratePercent: number | null };
   };
   costs: {
     trend: { day: string; tokens: number; costUsd: number }[];
+    stageTotalUsd?: number;
     byStage: {
       stage: string;
       inputTokens: number;
@@ -244,7 +252,7 @@ export function AnalyticsDashboard() {
             </div>
 
             <a
-              href={`/api/analytics/export?days=${days}`}
+              href={`/api/analytics/export?days=${days}&source=${source}`}
               className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white/15 px-3 text-xs font-medium transition hover:bg-white/25"
             >
               <Download className="h-3.5 w-3.5" />
@@ -293,6 +301,10 @@ export function AnalyticsDashboard() {
                 data?.sentiment.sources.find((s) => s.key === "HUMAN_PROVIDED")?.percentage ?? 0;
               const aiPct =
                 data?.sentiment.sources.find((s) => s.key === "AI_EVALUATED")?.percentage ?? 0;
+              const cov = data?.sentiment.coverage;
+              const humanCovPct = cov?.humanCoveragePercent ?? 0;
+              const humanCnt = cov?.humanCount ?? 0;
+              const eligCnt = cov?.eligibleQueries ?? data?.kpis.totalQueries ?? 0;
               return (
                 <>
                   <div>
@@ -321,10 +333,13 @@ export function AnalyticsDashboard() {
                   </div>
                   <div>
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
-                      Feedback Coverage Split
+                      Human Feedback Coverage
                     </p>
                     <p className="mt-0.5 text-lg font-bold text-slate-900 dark:text-white">
-                      {humanPct}% Human · {aiPct}% AI
+                      {humanCovPct.toFixed(1)}% ({humanCnt}/{eligCnt})
+                    </p>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                      Source split: {humanPct}% Human · {aiPct}% AI
                     </p>
                   </div>
                 </>
@@ -439,8 +454,11 @@ export function AnalyticsDashboard() {
                 <p className="text-2xl font-bold text-slate-900 dark:text-white">
                   {data ? formatUsd(data.kpis.totalCostUsd) : "—"}
                 </p>
-                <p className="text-[10px] text-slate-400">
-                  Effective-dated paid-tier equivalent
+                <p
+                  className="cursor-help text-[10px] text-slate-400 underline decoration-dotted underline-offset-2"
+                  title="Calculated from logged input, cached, output, and thinking tokens using published effective-dated Gemini API rates. This is an estimated public-API cost, separate from actual organiser-gateway charges."
+                >
+                  Estimated API cost (public pricing)
                 </p>
               </div>
             </div>
@@ -492,29 +510,44 @@ export function AnalyticsDashboard() {
                   : "AI-inferred context sentiment only"}
             </p>
             {data && data.sentiment.totalResponses > 0 ? (
-              <div className="h-56">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={data.sentiment.distribution}
-                      dataKey="count"
-                      nameKey="label"
-                      innerRadius={52}
-                      outerRadius={80}
-                      paddingAngle={3}
+              <>
+                <div className="h-48">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={data.sentiment.distribution}
+                        dataKey="count"
+                        nameKey="label"
+                        innerRadius={48}
+                        outerRadius={74}
+                        paddingAngle={3}
+                      >
+                        {data.sentiment.distribution.map((entry) => (
+                          <Cell
+                            key={entry.key}
+                            fill={SENTIMENT_COLORS[entry.key] ?? "#94A3B8"}
+                          />
+                        ))}
+                      </Pie>
+                      <Tooltip contentStyle={tooltipStyle} />
+                      <Legend wrapperStyle={{ fontSize: "12px", color: axisColor }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="mt-2 grid grid-cols-3 gap-2 text-center text-[11px]">
+                  {data.sentiment.distribution.map((d) => (
+                    <div
+                      key={d.key}
+                      className="rounded-lg bg-slate-50 px-2 py-1.5 dark:bg-slate-800/70"
                     >
-                      {data.sentiment.distribution.map((entry) => (
-                        <Cell
-                          key={entry.key}
-                          fill={SENTIMENT_COLORS[entry.key] ?? "#94A3B8"}
-                        />
-                      ))}
-                    </Pie>
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Legend wrapperStyle={{ fontSize: "12px", color: axisColor }} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
+                      <p className="font-semibold text-slate-700 dark:text-slate-200">{d.label}</p>
+                      <p className="text-slate-500 dark:text-slate-400">
+                        {d.count} ({d.percentage}%)
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </>
             ) : (
               <p className="py-16 text-center text-xs text-slate-400">
                 No feedback or evaluated conversations yet.
@@ -525,30 +558,40 @@ export function AnalyticsDashboard() {
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">Feedback Source</h2>
             <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
-              Clearly differentiates explicit user clicks vs AI evaluation
+              Share of recorded feedback events (distinct from total query coverage)
             </p>
             <div className="space-y-4">
-              {(data?.sentiment.sources ?? []).map((s) => (
-                <div key={s.key}>
-                  <div className="mb-1 flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
-                      {s.source}
-                    </span>
-                    <span className="font-bold text-slate-900 dark:text-white">
-                      {s.percentage}% ({s.count})
-                    </span>
+              {(data?.sentiment.sources ?? []).map((s) => {
+                const covPct =
+                  s.key === "HUMAN_PROVIDED"
+                    ? (data?.sentiment.coverage?.humanCoveragePercent ?? 0)
+                    : (data?.sentiment.coverage?.aiCoveragePercent ?? 0);
+                const elig = data?.sentiment.coverage?.eligibleQueries ?? data?.kpis.totalQueries ?? 0;
+                return (
+                  <div key={s.key}>
+                    <div className="mb-1 flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {s.source}
+                      </span>
+                      <span className="font-bold text-slate-900 dark:text-white">
+                        {s.count} · {s.percentage}% of feedback
+                      </span>
+                    </div>
+                    <div className="h-3.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <div
+                        className={cn(
+                          "h-full rounded-full transition-all duration-500",
+                          s.key === "HUMAN_PROVIDED" ? "bg-emerald-500" : "bg-indigo-500",
+                        )}
+                        style={{ width: `${s.count > 0 ? Math.max(5, s.percentage) : 0}%` }}
+                      />
+                    </div>
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                      Query coverage: {covPct.toFixed(1)}% of {elig} eligible queries
+                    </p>
                   </div>
-                  <div className="h-3.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                    <div
-                      className={cn(
-                        "h-full rounded-full transition-all duration-500",
-                        s.key === "HUMAN_PROVIDED" ? "bg-emerald-500" : "bg-indigo-500",
-                      )}
-                      style={{ width: `${s.count > 0 ? Math.max(5, s.percentage) : 0}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
             <div className="mt-5 rounded-xl bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
               <strong>Transparency Rule:</strong> AI-evaluated sentiment never overwrites
@@ -614,22 +657,38 @@ export function AnalyticsDashboard() {
               Cost split across routing, RAG, resume parse, job re-rank &amp; sentiment eval
             </p>
             {data && data.costs.byStage.length > 0 ? (
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.costs.byStage} layout="vertical" margin={{ left: 24 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
-                    <XAxis type="number" tick={{ fontSize: 10, fill: axisColor }} />
-                    <YAxis
-                      type="category"
-                      dataKey="stage"
-                      width={130}
-                      tick={{ fontSize: 10, fill: axisColor }}
-                    />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Bar dataKey="costUsd" name="Cost (USD)" fill="#7C3AED" radius={[0, 6, 6, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              <>
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.costs.byStage} layout="vertical" margin={{ left: 24 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                      <XAxis type="number" tick={{ fontSize: 10, fill: axisColor }} />
+                      <YAxis
+                        type="category"
+                        dataKey="stage"
+                        width={130}
+                        tick={{ fontSize: 10, fill: axisColor }}
+                      />
+                      <Tooltip contentStyle={tooltipStyle} />
+                      <Bar dataKey="costUsd" name="Cost (USD)" fill="#7C3AED" radius={[0, 6, 6, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <p className="mt-2 text-[10px] text-slate-500 dark:text-slate-400">
+                  Stage sum:{" "}
+                  <strong className="text-slate-700 dark:text-slate-200">
+                    {formatUsd(
+                      data.costs.stageTotalUsd ??
+                        data.costs.byStage.reduce((s, x) => s + x.costUsd, 0),
+                    )}
+                  </strong>{" "}
+                  vs Total KPI:{" "}
+                  <strong className="text-slate-700 dark:text-slate-200">
+                    {formatUsd(data.kpis.totalCostUsd)}
+                  </strong>{" "}
+                  (estimated public pricing; separate from actual gateway billing)
+                </p>
+              </>
             ) : (
               <p className="py-16 text-center text-xs text-slate-400">No stage data yet.</p>
             )}

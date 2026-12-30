@@ -342,6 +342,19 @@ export async function runChatTurn(
 
   const messageId = savedAiMsg?.id ?? randomUUID();
 
+  // Persist primaryCategory from the routed category if unset or still "Others"
+  // so conversations never display stale "Others" even if async sentiment eval skips.
+  if (
+    route.questionCategory &&
+    (!convo?.primaryCategory ||
+      (convo.primaryCategory === "Others" && route.questionCategory !== "Others"))
+  ) {
+    await db
+      .update(conversations)
+      .set({ primaryCategory: route.questionCategory })
+      .where(eq(conversations.id, conversationId));
+  }
+
   await persistUsageEvents(conversationId, messageId, requestId, telemetry);
 
   if (jobCards.length > 0 && savedAiMsg) {

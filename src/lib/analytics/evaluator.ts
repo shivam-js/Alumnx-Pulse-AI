@@ -100,8 +100,29 @@ export async function evaluateConversationSentimentAsync(
     await persistUsageEvents(conversationId, assistantMessageId, requestId, telemetryRecords);
 
     const cleaned = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
-    const parsed = SentimentEvalSchema.safeParse(JSON.parse(cleaned));
-    if (!parsed.success) return;
+    const firstBrace = cleaned.indexOf("{");
+    const lastBrace = cleaned.lastIndexOf("}");
+    const jsonSlice =
+      firstBrace !== -1 && lastBrace > firstBrace
+        ? cleaned.slice(firstBrace, lastBrace + 1)
+        : cleaned;
+    const rawObj = JSON.parse(jsonSlice) as Record<string, unknown>;
+    const normalized = {
+      ...rawObj,
+      sentiment:
+        typeof rawObj.sentiment === "string"
+          ? rawObj.sentiment.trim().toUpperCase().replace(/\s+/g, "_")
+          : rawObj.sentiment,
+      questionCategory: rawObj.questionCategory ?? rawObj.question_category,
+    };
+    const parsed = SentimentEvalSchema.safeParse(normalized);
+    if (!parsed.success) {
+      logger.warn("Sentiment evaluation payload failed schema validation", {
+        conversationId,
+        issues: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "),
+      });
+      return;
+    }
 
     // Remove previous AI_EVALUATED snapshot for this message (never touch HUMAN_PROVIDED!)
     await db
