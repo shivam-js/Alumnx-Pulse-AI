@@ -1,7 +1,7 @@
 # Alumnx Pulse
 
 > **Grounded AI Career Concierge & Observability Platform for Alumnx AI Labs**  
-> Built by **Shivam Prasad** for the **Alumnx AI Labs — AI FDE Talent Hunt (Dec 2026 – Jan 2027)**.
+> Built by **Shivam Prasad** for the **Alumnx AI Labs — AI FDE Talent Hunt**.
 
 [![Live Demo](https://img.shields.io/badge/Live_App-alumnx--pulse--ai.vercel.app-008069?logo=vercel)](https://alumnx-pulse-ai.vercel.app)
 [![CI](https://img.shields.io/badge/Tests-46%2F46_Passing-22C55E?logo=vitest)](#verification--testing)
